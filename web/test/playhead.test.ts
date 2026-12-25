@@ -5,11 +5,11 @@ import { tabPosition } from '../src/playhead.ts';
 // the second bar is played twice as slow
 const beats = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7];
 
-test('maps time to bar and cell, following tempo changes', () => {
-  assert.deepEqual(tabPosition(beats, 1), { bar: 0, cell: 0 });
-  assert.deepEqual(tabPosition(beats, 1.75), { bar: 0, cell: 6 });
-  assert.deepEqual(tabPosition(beats, 3), { bar: 1, cell: 0 });
-  assert.deepEqual(tabPosition(beats, 4.5), { bar: 1, cell: 6 });
+test('maps time to a beat, following tempo changes', () => {
+  assert.deepEqual(tabPosition(beats, 1), { beat: 0, within: 0 });
+  assert.deepEqual(tabPosition(beats, 1.75), { beat: 1, within: 0.5 });
+  assert.deepEqual(tabPosition(beats, 3), { beat: 4, within: 0 });
+  assert.deepEqual(tabPosition(beats, 4.5), { beat: 5, within: 0.5 });
 });
 
 test('no position before the first beat or after the last', () => {

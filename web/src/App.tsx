@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { parseTab } from './parse-tab';
 import { Player, type YouTubePlayer } from './Player';
-import { TabView } from './TabView';
+import { TabLine, TabView } from './TabView';
 
 type Status = 'downloading' | 'separating' | 'transcribing' | 'done' | 'failed';
 type Job = {
@@ -16,14 +17,93 @@ type Job = {
 };
 
 const STEPS: { status: Status; label: string }[] = [
-  { status: 'downloading', label: 'Downloading audio' },
-  { status: 'separating', label: 'Separating drums' },
-  { status: 'transcribing', label: 'Transcribing hits' },
-  { status: 'done', label: 'Tab ready' },
+  { status: 'downloading', label: 'Getting the audio' },
+  { status: 'separating', label: 'Pulling out the drums' },
+  { status: 'transcribing', label: 'Writing down the hits' },
+  { status: 'done', label: 'Play' },
 ];
 const STAGE_TO_STATUS: Record<string, Status> = { download: 'downloading', separate: 'separating', transcribe: 'transcribing' };
 
 const jobIdFromUrl = () => new URLSearchParams(location.search).get('job');
+
+const [DEMO] = parseTab(`Bar 1
+CY|x---------------|----------------|
+HH|--x-x-x-x-x-x-o-|x-x-x-x-x-x-x---|
+TT|----------------|-------------oo-|
+SD|----o-------o---|----o-------o--o|
+BD|o-----o-o-------|o-----o-o-------|`);
+
+/** The start page shows the product itself: two bars of tab with the playhead running. */
+function Demo() {
+  return (
+    <div className="sheet demo" aria-hidden>
+      <div className="tab">
+        <div className="demo-bars">
+          <TabLine bars={DEMO.bars} firstNumber={1} />
+          <div className="demo-track">
+            <div className="playhead" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Four steps, so progress is a drummer's count-in. */
+function CountIn({ job }: { job: Job }) {
+  const current = job.status === 'failed' ? STAGE_TO_STATUS[job.failedStage ?? ''] : job.status;
+  const currentIndex = STEPS.findIndex((s) => s.status === current);
+  return (
+    <div className="count-in">
+      <ol>
+        {STEPS.map((s, i) => {
+          const state = i < currentIndex ? 'past' : i > currentIndex ? 'todo' : job.status === 'failed' ? 'failed' : 'active';
+          return (
+            <li key={s.status} className={state} aria-current={state === 'active' ? 'step' : undefined}>
+              {s.label}
+            </li>
+          );
+        })}
+      </ol>
+      {job.status === 'failed' ? (
+        <p className="error" role="alert">
+          Stopped here: {job.error}. Try the link again, or use a different video.
+        </p>
+      ) : (
+        <p>Usually a minute or two. You can play the video while you wait.</p>
+      )}
+    </div>
+  );
+}
+
+function Key() {
+  return (
+    <dl className="key">
+      <dt>CY</dt>
+      <dd>Cymbals</dd>
+      <dt>HH</dt>
+      <dd>
+        Hi-hat, <b>x</b> closed, <b>o</b> open
+      </dd>
+      <dt>TT</dt>
+      <dd>
+        Toms, <b>f</b> flam
+      </dd>
+      <dt>SD</dt>
+      <dd>
+        Snare, <b>f</b> flam
+      </dd>
+      <dt>FT</dt>
+      <dd>Floor tom</dd>
+      <dt>BD</dt>
+      <dd>Kick</dd>
+      <dt>1e&amp;a</dt>
+      <dd>Sixteenths</dd>
+      <dt>1tl</dt>
+      <dd>Triplets</dd>
+    </dl>
+  );
+}
 
 export function App() {
   const [url, setUrl] = useState('');
@@ -36,20 +116,29 @@ export function App() {
   // one SSE stream per job: current state first, then live updates until done/failed
   useEffect(() => {
     if (!jobId) return;
-    const es = new EventSource(`/api/jobs/${jobId}/events`);
-    es.onmessage = (e) => {
-      const next: Job = JSON.parse(e.data);
-      setJob(next);
-      if (next.status === 'done' || next.status === 'failed') es.close();
+    let es: EventSource;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      es = new EventSource(`/api/jobs/${jobId}/events`);
+      es.onmessage = (e) => {
+        const next: Job = JSON.parse(e.data);
+        setJob(next);
+        if (next.status === 'done' || next.status === 'failed') es.close();
+      };
+      // EventSource gives up for good on a 502, which is what nginx answers while the api restarts, so reconnect by hand
+      es.onerror = async () => {
+        es.close();
+        const res = await fetch(`/api/jobs/${jobId}`).catch(() => null);
+        if (!stopped && res?.status !== 404) retry = window.setTimeout(connect, 2000);
+      };
     };
-    es.onerror = () => {
-      // stream ended or api restarted: fall back to one plain read
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
       es.close();
-      fetch(`/api/jobs/${jobId}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => j && setJob(j));
     };
-    return () => es.close();
   }, [jobId]);
 
   async function submit(e: FormEvent) {
@@ -59,9 +148,10 @@ export function App() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
-    });
+    }).catch(() => null);
+    if (!res || res.status >= 500) return setFormError('The server is not responding. Try again in a minute.');
     const body = await res.json();
-    if (!res.ok) return setFormError(body.message ?? 'Something went wrong');
+    if (!res.ok) return setFormError(`Can’t use that link: ${body.message}`);
     setJob(body);
     setJobId(body.id);
     history.replaceState(null, '', `?job=${body.id}`);
@@ -74,65 +164,74 @@ export function App() {
     setTimeout(() => setCopied(false), 1500);
   }
 
-  const current = job?.status === 'failed' ? STAGE_TO_STATUS[job.failedStage ?? ''] : job?.status;
-  const currentIndex = STEPS.findIndex((s) => s.status === current);
   const busy = !!job && job.status !== 'done' && job.status !== 'failed';
 
   return (
-    <main>
-      <h1>Drum Tabs</h1>
-      <p className="lead">Paste a YouTube link, get the drum part as a tab.</p>
+    <>
+      <header className={jobId ? 'top' : 'top start'}>
+        {jobId ? (
+          <a className="brand" href="/">
+            Drum Tabs
+          </a>
+        ) : (
+          <div>
+            <h1>Drum Tabs</h1>
+            <p>Paste a YouTube link and get the drum part, written out and in time with the video.</p>
+          </div>
+        )}
+        <form onSubmit={submit}>
+          <label htmlFor="url">YouTube link</label>
+          <div className="field">
+            <input
+              id="url"
+              type="url"
+              required
+              placeholder="https://www.youtube.com/watch?v=…"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              aria-describedby={formError ? 'url-error' : undefined}
+            />
+            <button disabled={busy}>{busy ? 'Working…' : 'Get tab'}</button>
+          </div>
+          {formError && (
+            <p className="error" id="url-error" role="alert">
+              {formError}
+            </p>
+          )}
+        </form>
+      </header>
 
-      <form onSubmit={submit}>
-        <input
-          type="url"
-          required
-          placeholder="https://www.youtube.com/watch?v=…"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <button disabled={busy}>{busy ? 'Working…' : 'Get tab'}</button>
-      </form>
-      {formError && <p className="error">{formError}</p>}
+      {!jobId && <Demo />}
 
       {job && (
-        <section>
-          {job.title && <h2>{job.title}</h2>}
-          <ol className="steps">
-            {STEPS.map((s, i) => {
-              const state =
-                job.status === 'failed' && i === currentIndex
-                  ? 'failed'
-                  : i < currentIndex || job.status === 'done'
-                    ? 'done'
-                    : i === currentIndex
-                      ? 'active'
-                      : 'todo';
-              return (
-                <li key={s.status} className={state}>
-                  {s.label}
-                </li>
-              );
-            })}
-          </ol>
-
-          {job.status === 'failed' && <p className="error">Failed: {job.error}</p>}
-
-          <div className="player-and-tab">
+        <main className="job">
+          <h1>{job.title ?? 'Finding the song…'}</h1>
+          <aside>
             <Player key={job.videoId} videoId={job.videoId} title={job.title ?? 'YouTube video'} playerRef={player} />
             {job.tab && (
-              <div className="tab-column">
+              <>
+                {!!job.bpm && (
+                  <p className="bpm">
+                    <b>{job.bpm}</b> BPM
+                  </p>
+                )}
                 <div className="actions">
-                  {!!job.bpm && <span className="bpm">~{job.bpm} BPM</span>}
-                  <button onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+                  <button onClick={copy}>{copied ? 'Copied' : 'Copy tab'}</button>
                   <a href={`/api/jobs/${job.id}/tab.txt`}>Download .txt</a>
                 </div>
-                <TabView text={job.tab} beats={job.beats ?? []} playerRef={player} />
-              </div>
+                <Key />
+              </>
             )}
-          </div>
-        </section>
+          </aside>
+          {job.tab ? (
+            <div className="sheet">
+              <TabView text={job.tab} beats={job.beats ?? []} playerRef={player} />
+            </div>
+          ) : (
+            <CountIn job={job} />
+          )}
+        </main>
       )}
-    </main>
+    </>
   );
 }

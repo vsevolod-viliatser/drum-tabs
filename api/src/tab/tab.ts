@@ -1,17 +1,27 @@
-export const INSTRUMENTS = ['CY', 'HH', 'TT', 'SD', 'BD'] as const;
+import { divideBeats, placeHit, type Division } from './grid.js';
+
+export const INSTRUMENTS = ['CY', 'HH', 'TT', 'SD', 'FT', 'BD'] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
 export type Transcription = {
-  onsets: Record<Instrument, number[]>;
+  /** FT (floor tom) is missing when all toms are in TT. */
+  onsets: Record<Exclude<Instrument, 'FT'>, number[]> & { FT?: number[] };
+  /** The HH onsets played open. Missing in results from pipeline version 1. */
+  openHats?: number[];
+  /** The onsets that are two strokes close together. Missing before pipeline version 3. */
+  flams?: Partial<Record<Instrument, number[]>>;
   beats: number[];
   downbeats: number[];
 };
 
-const SYMBOL: Record<Instrument, string> = { CY: 'x', HH: 'x', TT: 'o', SD: 'o', BD: 'o' };
+const SYMBOL: Record<Instrument, string> = { CY: 'x', HH: 'x', TT: 'o', SD: 'o', FT: 'o', BD: 'o' };
+// the usual tab convention: hi-hat x closed, o open; f flam
+const OPEN_HAT = 'o';
+const FLAM = 'f';
 const BEATS_PER_BAR = 4; // spec: 4/4 only
-const CELLS_PER_BEAT = 4; // 1/16 grid
-const CELLS_PER_BAR = BEATS_PER_BAR * CELLS_PER_BEAT;
-const BARS_PER_LINE = 4;
+const LINE_WIDTH = 64; // characters: four bars of sixteenths
+/** The count under each beat, one character per cell. It also tells a reader how the beat is divided. */
+const COUNT: Record<Division, string> = { 4: '#e&a', 3: '#tl', 6: '# t l ', 8: '# e & a ' };
 const DOWNBEAT_MATCH_S = 0.07;
 
 /**
@@ -46,31 +56,53 @@ function median(xs: number[]): number {
 
 export function buildTab(t: Transcription, title: string): { text: string; bpm: number } {
   const { beats } = t;
-  const bpm = beats.length > 1 ? Math.round(60 / median(beats.slice(1).map((b, i) => b - beats[i]))) : 0;
+  const beatMs = beats.length > 1 ? 1000 * median(beats.slice(1).map((b, i) => b - beats[i])) : 0;
+  const bpm = beatMs ? Math.round(60_000 / beatMs) : 0;
   const phase = downbeatPhase(beats, t.downbeats);
   const barCount = Math.max(0, Math.floor((beats.length - 1 - phase) / BEATS_PER_BAR));
 
-  const grid = new Map<Instrument, Set<number>>(INSTRUMENTS.map((name) => [name, new Set()]));
-  if (beats.length > 1) {
-    for (const name of INSTRUMENTS) {
-      for (const time of t.onsets[name] ?? []) {
-        // rounding to the nearest 1/16 rolls an early hit onto the next beat, across bar lines too
-        const cell = Math.round((beatPosition(beats, time) - phase) * CELLS_PER_BEAT);
-        if (cell >= 0 && cell < barCount * CELLS_PER_BAR) grid.get(name)!.add(cell);
-      }
-    }
-  }
+  const raw = INSTRUMENTS.map((name) => (beats.length > 1 ? (t.onsets[name] ?? []) : []).map((time) => beatPosition(beats, time) - phase));
+  // the hit model answers a constant 10-20 ms early compared to the beat model
+  const late = raw.flat().map((p) => p * 4 - Math.round(p * 4));
+  const shift = late.length ? median(late) / 4 : 0;
+  const rows = raw.map((row) => row.map((p) => p - shift));
+  const divisions = divideBeats(rows, beatMs);
+  const divisionOf = (beat: number) => divisions.get(beat) ?? 4;
 
+  const openHats = new Set(t.openHats);
+  // `beat:cell` -> symbol, for each row
+  const grid = INSTRUMENTS.map((name, r) => {
+    const flams = new Set(t.flams?.[name]);
+    const row = new Map<string, string>();
+    rows[r].forEach((position, i) => {
+      const time = t.onsets[name]![i];
+      const { beat, cell } = placeHit(position, divisions, beatMs);
+      const key = `${beat}:${cell}`;
+      const special = flams.has(time) ? FLAM : name === 'HH' && openHats.has(time) ? OPEN_HAT : undefined;
+      // two hits in one cell: the more specific symbol wins
+      if (special || !row.has(key)) row.set(key, special ?? SYMBOL[name]);
+    });
+    return row;
+  });
+
+  const beatsOf = (bar: number) => Array.from({ length: BEATS_PER_BAR }, (_, i) => bar * BEATS_PER_BAR + i);
+  const widthOf = (bar: number) => beatsOf(bar).reduce((sum, beat) => sum + (divisionOf(beat) > 4 ? 8 : 4), 0);
   const lines = [title, `Tempo: ~${bpm} BPM`, ''];
-  for (let first = 0; first < barCount; first += BARS_PER_LINE) {
-    const bars = Array.from({ length: Math.min(BARS_PER_LINE, barCount - first) }, (_, k) => first + k);
-    lines.push(`Bar ${first + 1}`);
-    for (const name of INSTRUMENTS) {
-      const cells = bars.map((bar) =>
-        Array.from({ length: CELLS_PER_BAR }, (_, c) => (grid.get(name)!.has(bar * CELLS_PER_BAR + c) ? SYMBOL[name] : '-')).join(''),
-      );
-      lines.push(`${name}|${cells.join('|')}|`);
+  for (let bar = 0; bar < barCount; ) {
+    const bars = [bar];
+    let width = widthOf(bar++);
+    while (bar < barCount && width + widthOf(bar) <= LINE_WIDTH) {
+      width += widthOf(bar);
+      bars.push(bar++);
     }
+    const line = (label: string, draw: (beat: number) => string) =>
+      lines.push(`${label}|${bars.map((b) => beatsOf(b).map(draw).join('')).join('|')}|`);
+    lines.push(`Bar ${bars[0] + 1}`);
+    INSTRUMENTS.forEach((name, r) => {
+      if (!t.onsets[name]) return;
+      line(name, (beat) => Array.from({ length: divisionOf(beat) }, (_, c) => grid[r].get(`${beat}:${c}`) ?? '-').join(''));
+    });
+    line('  ', (beat) => COUNT[divisionOf(beat)].replace('#', String((beat % BEATS_PER_BAR) + 1)));
     lines.push('');
   }
   return { text: lines.join('\n'), bpm };

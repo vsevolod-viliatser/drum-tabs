@@ -8,7 +8,7 @@ import { EVENTS_QUEUE } from '../rabbit/topology.js';
 import { StorageService } from '../storage/storage.service.js';
 import { buildTab, type Transcription } from '../tab/tab.js';
 
-export const PIPELINE_VERSION = 1;
+export const PIPELINE_VERSION = 6; // 2: steady beats, open hi-hats; 3: flams, steadier hi-hats; 5: triplets and 1/32 rolls; 6: more toms, floor tom
 const STALE_AFTER_MS = 10 * 60_000;
 const REAPER_EVERY_MS = 60_000;
 const MAX_REPUBLISH = 3;
@@ -82,8 +82,9 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       .returning();
     if (!job) return { job: (await findActive())!, created: false };
 
-    // if this publish is lost, the reaper re-sends it once the job goes stale
-    await this.drive(job);
+    // not awaited: with the broker down the message waits in memory until it reconnects, and the request must not hang.
+    // If the api dies before that, the reaper re-sends it once the job goes stale.
+    this.drive(job).catch((e) => this.log.error(`jobId=${job.id} publish failed: ${e.message}`));
     return { job, created: true };
   }
 

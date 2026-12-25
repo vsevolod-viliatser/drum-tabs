@@ -3,5 +3,6 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { '/api': 'http://localhost:3000' } },
+  // the running compose stack: the api itself is only reachable through nginx
+  server: { proxy: { '/api': 'http://localhost:8080' } },
 });

@@ -1,38 +1,52 @@
-import { memo, useEffect, useRef, type RefObject } from 'react';
-import { parseTab, ROWS, type Bar } from './parse-tab';
+import { memo, useEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import { parseTab, ROWS, type Beat } from './parse-tab';
 import type { YouTubePlayer } from './Player';
 import { tabPosition } from './playhead';
 
-const NAMES: Record<(typeof ROWS)[number], string> = { CY: 'Cymbal', HH: 'Hi-hat', TT: 'Tom', SD: 'Snare', BD: 'Kick' };
-const CELL = 12;
-const ROW = 20;
-const BARS_PER_LINE = 4;
-const WIDTH = CELL * 16;
-const HEIGHT = ROW * ROWS.length;
 
-function BarView({ bar, number }: { bar: Bar; number: number }) {
+/** A run of rests stays one text node, each hit gets its own element. */
+const splitHits = (cells: string) => cells.match(/-+|[^-]/g) ?? [];
+
+/** Beats are 4 characters wide, or 8 when split finer; triplets spread their 3 or 6 cells over the same width. */
+function beatStyle(cells: number): CSSProperties {
+  const width = cells > 4 ? 8 : 4;
+  return { width: `${width}ch`, letterSpacing: `${width / cells - 1}ch` };
+}
+
+function BarView({ beats, number }: { beats: Beat[]; number: number }) {
   return (
     <div className="bar">
-      <span className="bar-number">{number}</span>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Bar ${number}`}>
-        {[0, 1, 2, 3].map((beat) => (
-          <line key={beat} className={beat ? 'beat' : 'barline'} x1={beat * CELL * 4} x2={beat * CELL * 4} y1={0} y2={HEIGHT} />
+      <div className="bar-number">{number}</div>
+      <div className="beats">
+        {beats.map(({ count, rows }, b) => (
+          <div key={b} className="beat" data-cells={count.length} style={beatStyle(count.length)}>
+            {rows.map((cells, row) => (
+              <div key={ROWS[row]} className={ROWS[row]}>
+                {splitHits(cells).map((part, i) => (part[0] === '-' ? part : <b key={i} className={part}>{part}</b>))}
+              </div>
+            ))}
+            <div className="count" aria-hidden>
+              <i>{count[0]}</i>
+              {count.slice(1)}
+            </div>
+          </div>
         ))}
-        {bar.map((cells, row) => {
-          const y = (row + 0.5) * ROW;
-          return (
-            <g key={ROWS[row]} className={`hits ${ROWS[row]}`}>
-              <line className="string" x1={0} x2={WIDTH} y1={y} y2={y} />
-              {[...cells].map((c, i) => {
-                const x = (i + 0.5) * CELL;
-                if (c === 'x') return <path key={i} d={`M${x - 4} ${y - 4}l8 8m0-8l-8 8`} />;
-                if (c === 'o') return <circle key={i} cx={x} cy={y} r={4.5} />;
-                return null;
-              })}
-            </g>
-          );
-        })}
-      </svg>
+      </div>
+    </div>
+  );
+}
+
+export function TabLine({ bars, firstNumber }: { bars: Beat[][]; firstNumber: number }) {
+  return (
+    <div className="tab-line">
+      <div className="row-names">
+        {ROWS.map((r) => (
+          <div key={r}>{r}</div>
+        ))}
+      </div>
+      {bars.map((bar, i) => (
+        <BarView key={i} beats={bar} number={firstNumber + i} />
+      ))}
     </div>
   );
 }
@@ -43,18 +57,19 @@ function usePlayhead(beats: number[], playerRef: RefObject<YouTubePlayer | null>
   const playhead = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const bars = tab.current!.querySelectorAll<HTMLElement>('.bar');
+    const beatElements = tab.current!.querySelectorAll<HTMLElement>('.beat');
     const line = playhead.current!;
     let current: HTMLElement | undefined;
     let frame = requestAnimationFrame(function tick() {
       frame = requestAnimationFrame(tick);
       const position = playerRef.current && tabPosition(beats, playerRef.current.getCurrentTime());
-      const bar = position ? bars[position.bar] : undefined;
-      line.hidden = !bar;
-      if (!position || !bar) return;
+      const beat = position ? beatElements[position.beat] : undefined;
+      line.hidden = !beat;
+      if (!position || !beat) return;
+      const bar = beat.closest<HTMLElement>('.bar')!;
 
       // +0.5: hits are drawn in the middle of their cell
-      const x = bar.offsetLeft + ((position.cell + 0.5) / 16) * bar.offsetWidth;
+      const x = beat.offsetLeft + (position.within + 0.5 / Number(beat.dataset.cells)) * beat.offsetWidth;
       line.style.transform = `translate(${x}px, ${bar.offsetTop}px)`;
       line.style.height = `${bar.offsetHeight}px`;
 
@@ -77,17 +92,8 @@ export const TabView = memo(function TabView({ text, beats, playerRef }: Props) 
   return (
     <div className="tab" ref={tab} tabIndex={0} role="region" aria-label="Drum tab">
       <div className="playhead" ref={playhead} hidden />
-      {parseTab(text).map((bars, line) => (
-        <div className="tab-line" key={line}>
-          <div className="row-names">
-            {ROWS.map((r) => (
-              <span key={r}>{NAMES[r]}</span>
-            ))}
-          </div>
-          {bars.map((bar, i) => (
-            <BarView key={i} bar={bar} number={line * BARS_PER_LINE + i + 1} />
-          ))}
-        </div>
+      {parseTab(text).map(({ firstBar, bars }) => (
+        <TabLine key={firstBar} bars={bars} firstNumber={firstBar} />
       ))}
     </div>
   );
