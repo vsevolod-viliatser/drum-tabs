@@ -1,5 +1,7 @@
 # Drum Tabs
 
+[![CI](https://github.com/vsevolod-viliatser/drum-tabs/actions/workflows/ci.yml/badge.svg)](https://github.com/vsevolod-viliatser/drum-tabs/actions/workflows/ci.yml)
+
 Paste a YouTube link, get the drum part as a tab.
 
 ![The chorus of The Less I Know The Better, with the playhead moving along with the video](docs/img/screenshot.png)
