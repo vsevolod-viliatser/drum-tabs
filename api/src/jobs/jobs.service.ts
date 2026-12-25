@@ -78,9 +78,10 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
         pipelineVersion: PIPELINE_VERSION,
         status: 'downloading',
       })
-      .onConflictDoNothing() // lost the race on jobs_active_video_uq -> return the winner
+      .onConflictDoNothing()
       .returning();
-    if (!job) return { job: (await findActive())!, created: false };
+    // lost the race on jobs_active_video_uq: look again. The winner may have failed by now, then this call starts a new job
+    if (!job) return this.create(videoId);
 
     // not awaited: with the broker down the message waits in memory until it reconnects, and the request must not hang.
     // If the api dies before that, the reaper re-sends it once the job goes stale.

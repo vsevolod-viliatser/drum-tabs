@@ -104,8 +104,12 @@ def _run_in_thread(conn: pika.BlockingConnection, fn: Callable[[], dict]):
 
     t = threading.Thread(target=target, daemon=True)
     t.start()
-    while t.is_alive():
-        conn.process_data_events(time_limit=1)
+    try:
+        while t.is_alive():
+            conn.process_data_events(time_limit=1)
+    except pika.exceptions.AMQPError:
+        t.join()  # the broker sends this message again after the reconnect: don't work on it twice at once
+        raise
     return box.get("result"), box.get("exc")
 
 
