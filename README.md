@@ -2,19 +2,27 @@
 
 Paste a YouTube link, get the drum part as a tab.
 
-![Drum Tabs: Tame Impala, The Less I Know The Better](docs/img/screenshot.png)
+![The chorus of The Less I Know The Better, with the playhead moving along with the video](docs/img/screenshot.png)
+
+The red line follows the video. The same tab as text, to copy or download:
 
 ```
 Tame Impala - The Less I Know The Better (Audio)
 Tempo: ~115 BPM
 
-Bar 5
-CY|----------------|----------------|----------------|----------------|
-HH|x-x-x-x-x-x-x-x-|x-x-x-x-x-x-x-x-|x-x-x-x-x-x-x-x-|x-x-x-x-x-x-x-x-|
-TT|----------------|----------------|----------------|----------------|
-SD|----o-------o---|----o-------o---|----o-------o---|----o-------o---|
-BD|o-------o-------|o-------o-------|o-------o-------|o-------o-------|
+Bar 37
+CY|----------------|----------------|
+HH|----------------|----------------|
+TT|----------------|----------------|
+SD|----o-------o---|----o-------o---|
+FT|o---o---o-o-o-o-|o---o-o-o-o-o-o-|
+BD|o-------o-------|o-------o-------|
+  |1e&a2e&a3e&a4e&a|1e&a2e&a3e&a4e&a|
 ```
+
+| Paste a link | Wait for the count-in |
+|---|---|
+| ![Start page](docs/img/start.png) | ![Progress shown as a drummer's count-in](docs/img/progress.png) |
 
 A 4-minute song takes about a minute on a laptop CPU, so the work runs as an async pipeline: a NestJS api orchestrates Python ML workers over RabbitMQ.
 
@@ -33,7 +41,7 @@ Needs Docker with about 8 GB of RAM for the containers (Demucs is the heavy one)
 | RabbitMQ management | http://localhost:15672 (drumtabs / drumtabs) |
 | S3 console | http://localhost:9001 (drumtabs / drumtabs-secret) |
 
-Smoke test against the running stack: `scripts/smoke.sh [youtube_url]`. Unit tests: `npm test` in `api/` and `web/`.
+Smoke test against the running stack: `scripts/smoke.sh [youtube_url]`. Unit tests: `npm test` in `api/` and `web/`; for the workers `docker compose run --rm --no-deps -v ./workers/tests:/app/tests transcriber python -m unittest discover tests`.
 
 ## How it works
 
@@ -52,7 +60,7 @@ flowchart LR
 
 1. **downloader** fetches the audio with yt-dlp.
 2. **separator** isolates the drum stem with Demucs (`htdemucs`).
-3. **transcriber** detects hits on the stem with ADTOF (kick, snare, toms, hi-hat, cymbals) and beats/downbeats on the full mix with beat-this. It then keeps the beats on one tempo level and marks open hi-hats.
+3. **transcriber** detects hits on the stem with ADTOF (kick, snare, toms, hi-hat, cymbals) and beats/downbeats on the full mix with beat-this. It then keeps the beats on one tempo level, marks open hi-hats and flams, and tells the floor tom from the others by pitch.
 4. **api** places hits between the tracked beats, splitting each beat into sixteenths, triplets or 1/32, and renders the tab.
 
 ### Design decisions
@@ -76,10 +84,24 @@ flowchart LR
 | Same link pasted twice | A partial unique index on `(video_id, pipeline_version) WHERE status <> 'failed'` collapses concurrent requests into one job; a finished song is returned from cache. |
 | Long CPU job vs broker heartbeats | Handlers run off the pika I/O thread, which keeps answering heartbeats. |
 
+### How accurate it is
+
+Checked against published transcriptions, in the places they cover:
+
+| Song | Part | Found |
+|---|---|---|
+| *The Less I Know The Better*, choruses ([notation](https://www.sheetmusicdirect.com/se/ID_No/1620856/Product.aspx)) | Kick, snare | 32 of 32 each |
+| | Floor tom | 94 of 112, 4 extra |
+| *In Bloom*, verse ([lesson](https://thedrumninja.com/how-to-play-in-bloom-by-nirvana-on-drums/)) | Kick, snare | 39 of 40, 20 of 20 |
+| | Hi-hat sixteenths | 88% |
+
+The thresholds were tuned on these same two songs, so expect less on others.
+
 ### Things found along the way
 
 - **Tempo-relative grid.** Hits are placed by their position between tracked beats, not on a fixed-BPM grid, so a live drummer who drifts stays aligned. Bars are built as groups of 4 beats, with the downbeat tracker only voting on the phase. Trusting every detected downbeat produced 2- and 6-beat bars on *In Bloom*.
 - **Drum stem vs full mix.** Transcribing the full mix found 2× more toms on *The Less I Know the Better*: the bass synth leaks in. Running Demucs first is worth its cost.
+- **A threshold instead of a second model.** The tom groove in *The Less I Know The Better* was mostly missing. A drum-kit separation model (DrumSep) heard it, at the cost of about 4 more minutes per song. The notation showed the current model heard it too, below its default threshold: lowering that took the floor tom from 44 to 94 of 112 notes for free.
 - **oneDNN on Linux arm64.** ADTOF took 90 s per song in Docker versus 2 s natively. A profile showed ~18k tiny GRU matmuls with ~400 µs of oneDNN overhead each. Disabling oneDNN in the transcriber makes it 2 s. Demucs is the opposite (55 s with oneDNN, 94 s without), so the flag is set per process.
 
 Stage 0 notes and the raw spike: [`spike/results/README.md`](spike/results/README.md). Design doc: [`docs/superpowers/specs`](docs/superpowers/specs).
@@ -97,6 +119,7 @@ spike/     Stage 0 throwaway quality spike and its results
 
 - 4/4 only. Each beat is split into sixteenths, triplets or 1/32 by the timing of its hits. ADTOF has one class for all cymbals (crash and ride together).
 - Open hi-hats are judged by how long each hit rings, so loose, half-open playing can flip between `x` and `o`.
+- Floor tom or not is judged by pitch within the song. A song with a single tom gets it written as the floor tom.
 - YouTube changes often break yt-dlp. From cloud IPs it is frequently blocked.
 - Personal, educational project. Audio is stored temporarily and never served back.
 

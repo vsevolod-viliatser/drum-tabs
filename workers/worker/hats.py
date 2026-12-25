@@ -3,9 +3,12 @@
 import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
+from .toms import near
+
 BAND_HZ = (3000, 6000)
 # ring level in dB, mean and spread. Measured: In Bloom verse -25, Tame Impala -40; In Bloom chorus and intro groove -9..-14
 CLOSED_DB, OPEN_DB, SPREAD_DB = -25, -12, 6
+GHOST_SPAN_S = 1.2
 SWITCH_COST = 2.0  # the foot rarely moves between two hits, so a change needs clear evidence
 
 
@@ -49,3 +52,10 @@ def open_hats(audio: np.ndarray, rate: int, hats: list[float], others: list[floa
         state = int(previous[state])
         states.append(state)
     return [t for t, is_open in zip(hats, reversed(states)) if is_open]
+
+
+def without_ghosts(hats: list[float], kicks_and_snares: list[float], toms: list[float]) -> list[float]:
+    """While the hands play a groove on the toms, the click of a kick or snare still gets heard as a hi-hat. Drop a hat
+    that sounds only together with other drums, near toms, with no hat of its own around it."""
+    own = [t for t, covered in zip(hats, near(hats, kicks_and_snares + toms)) if not covered]
+    return [t for t, tom, real in zip(hats, near(hats, toms, GHOST_SPAN_S), near(hats, own, GHOST_SPAN_S)) if real or not tom]

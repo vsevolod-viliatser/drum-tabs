@@ -8,7 +8,7 @@ import { EVENTS_QUEUE } from '../rabbit/topology.js';
 import { StorageService } from '../storage/storage.service.js';
 import { buildTab, type Transcription } from '../tab/tab.js';
 
-export const PIPELINE_VERSION = 5; // 2: steady beats, open hi-hats; 3: flams, steadier hi-hats; 5: triplets and 1/32 rolls
+export const PIPELINE_VERSION = 6; // 2: steady beats, open hi-hats; 3: flams, steadier hi-hats; 5: triplets and 1/32 rolls; 6: more toms, floor tom
 const STALE_AFTER_MS = 10 * 60_000;
 const REAPER_EVERY_MS = 60_000;
 const MAX_REPUBLISH = 3;

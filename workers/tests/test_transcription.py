@@ -6,7 +6,8 @@ import numpy as np
 
 from worker.beats import steady_beats
 from worker.flams import flams
-from worker.hats import open_hats
+from worker.hats import open_hats, without_ghosts
+from worker.toms import split_toms
 
 RATE = 44100
 
@@ -69,6 +70,40 @@ class Flams(unittest.TestCase):
             start = int(t * RATE)
             audio[start : start + len(stroke)] += volume * stroke
         self.assertEqual(flams(audio, RATE, [0.5, 1.54]), [1.54])
+
+
+class Toms(unittest.TestCase):
+    def song(self, hits):  # (time, Hz) decaying tones
+        t = np.arange(0, 20, 1 / RATE)
+        audio = np.zeros(len(t))
+        for at, hz in hits:
+            ring = t >= at
+            audio[ring] += np.exp(-(t[ring] - at) * 8) * np.sin(2 * np.pi * hz * (t[ring] - at))
+        return audio
+
+    def test_low_pitch_is_the_floor_tom(self):
+        toms = [(i, 85.0 if i % 2 else 60.0) for i in range(1, 17)]
+        rack, floor = split_toms(self.song(toms), RATE, {"BD": [], "SD": [], "TT": [t for t, _ in toms]})
+        self.assertEqual((rack, floor), ([t for t, hz in toms if hz > 70], [t for t, hz in toms if hz < 70]))
+
+    def test_a_single_tom_is_the_floor_tom(self):
+        toms = [(i, 130.0) for i in range(1, 17)]
+        rack, floor = split_toms(self.song(toms), RATE, {"BD": [], "SD": [], "TT": [t for t, _ in toms]})
+        self.assertEqual((rack, len(floor)), ([], 16))
+
+    def test_a_snare_heard_twice_is_not_a_tom(self):
+        hits = [(1, 185.0), (2, 185.0), (3, 80.0)]
+        rack, floor = split_toms(self.song(hits), RATE, {"BD": [], "SD": [1, 2], "TT": [2, 3]})
+        self.assertEqual(rack + floor, [3])
+
+
+class GhostHats(unittest.TestCase):
+    def test_hats_heard_only_under_other_drums_in_a_tom_groove_go(self):
+        self.assertEqual(without_ghosts([1.0, 1.5, 2.0], [1.0, 1.5, 2.0], [1.25, 1.75]), [])
+
+    def test_hats_stay_when_some_sound_alone_or_no_toms_play(self):
+        self.assertEqual(without_ghosts([1.0, 1.25, 1.5], [1.0, 1.5], [1.75]), [1.0, 1.25, 1.5])
+        self.assertEqual(without_ghosts([1.0, 1.5], [1.0, 1.5], []), [1.0, 1.5])
 
 
 if __name__ == "__main__":
