@@ -45,6 +45,8 @@ Needs Docker with about 8 GB of RAM for the containers (Demucs is the heavy one)
 | RabbitMQ management | http://localhost:15672 (drumtabs / drumtabs) |
 | S3 console | http://localhost:9001 (drumtabs / drumtabs-secret) |
 
+On an Apple Silicon Mac run `scripts/separator-mac.sh` instead (needs `python3.12` and `ffmpeg`). Containers cannot use the Mac's GPU, so in Docker Demucs keeps most CPU cores busy for about 55 s per song. The script keeps the stack in Docker and runs only the separator natively, on the GPU: 9 s for the same song, with the CPU almost idle.
+
 Smoke test against the running stack: `scripts/smoke.sh [youtube_url]`. Unit tests: `npm test` in `api/` and `web/`; for the workers `docker compose run --rm --no-deps -v ./workers/tests:/app/tests transcriber python -m unittest discover tests`.
 
 ## How it works

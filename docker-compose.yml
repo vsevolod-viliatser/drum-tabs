@@ -26,8 +26,11 @@ services:
 
   rabbitmq:
     image: rabbitmq:4-management-alpine
+    hostname: rabbitmq # names the data folder: with a random one, a recreated container starts empty
     environment: { RABBITMQ_DEFAULT_USER: drumtabs, RABBITMQ_DEFAULT_PASS: drumtabs }
-    ports: ['15672:15672'] # management UI: http://localhost:15672 (drumtabs / drumtabs)
+    ports:
+      - '15672:15672' # management UI: http://localhost:15672 (drumtabs / drumtabs)
+      - '127.0.0.1:5672:5672' # for scripts/separator-mac.sh
     volumes: [rabbitmq:/var/lib/rabbitmq]
     healthcheck:
       test: rabbitmq-diagnostics -q ping
@@ -40,7 +43,9 @@ services:
       RUSTFS_ACCESS_KEY: drumtabs
       RUSTFS_SECRET_KEY: drumtabs-secret
       RUSTFS_CONSOLE_ENABLE: 'true'
-    ports: ['9001:9001'] # console: http://localhost:9001
+    ports:
+      - '9001:9001' # console: http://localhost:9001
+      - '127.0.0.1:9000:9000' # for scripts/separator-mac.sh
     volumes: [s3data:/data]
 
   api:

@@ -24,6 +24,8 @@ export class RabbitService implements OnModuleDestroy {
 
   consume(queue: string, handler: EventHandler): Promise<void> {
     return this.channel.addSetup(async (ch: ConfirmChannel) => {
+      // setups of one channel run in parallel: on a new broker this one would look for the queue before it exists
+      await assertTopology(ch);
       await ch.prefetch(10);
       await ch.consume(queue, async (msg: ConsumeMessage | null) => {
         if (!msg) return;

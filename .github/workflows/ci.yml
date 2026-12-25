@@ -40,8 +40,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: '3.12' }
-      # the tested code needs only these two; the 2.9 GB ML image is not built here
-      - run: pip install numpy==2.5.5 scipy==1.18.1
+      # the tested code needs only these; the 2.9 GB ML image is not built here
+      - run: pip install numpy==2.5.5 scipy==1.18.1 pika==1.5.2 minio==7.2.20
       - run: python -m unittest discover tests
       - run: python -m compileall -q worker
 

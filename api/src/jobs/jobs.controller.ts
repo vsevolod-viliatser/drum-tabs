@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Header, NotFoundException, Param, Post, Res, Sse, type MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
-import { filter, from, map, merge, Observable, takeWhile } from 'rxjs';
+import { defer, filter, map, merge, Observable, takeUntil, takeWhile } from 'rxjs';
 import { z } from 'zod';
 import type { Job } from '../db/schema.js';
 import { beatsFromBarOne } from '../tab/tab.js';
@@ -62,9 +62,9 @@ export class JobsController {
   @Sse(':id/events')
   async events(@Param('id') id: string, @Res({ passthrough: true }) res: Response): Promise<Observable<MessageEvent>> {
     res.setHeader('X-Accel-Buffering', 'no'); // nginx: don't buffer the stream
-    // subscribe to live updates before reading the snapshot, so nothing slips in between
     const live = this.jobs.updates$.pipe(filter((j) => j.id === id));
-    const snapshot = from(this.find(id));
+    // read only once `live` is subscribed, so nothing slips in between; an update that overtakes the read replaces it
+    const snapshot = defer(() => this.find(id)).pipe(takeUntil(live));
     return merge(live, snapshot).pipe(
       takeWhile((j) => !isTerminal(j.status), true),
       map((j) => ({ data: view(j) })),
