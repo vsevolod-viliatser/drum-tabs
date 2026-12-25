@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { DemoSongs } from './DemoSongs';
 import { parseTab } from './parse-tab';
 import { Player, type YouTubePlayer } from './Player';
 import { TabLine, TabView } from './TabView';
@@ -23,6 +24,9 @@ const STEPS: { status: Status; label: string }[] = [
   { status: 'done', label: 'Play' },
 ];
 const STAGE_TO_STATUS: Record<string, Status> = { download: 'downloading', separate: 'separating', transcribe: 'transcribing' };
+
+/** The GitHub Pages build has no api behind it: it shows songs transcribed ahead, see web/demo. */
+const IS_DEMO_SITE = import.meta.env.MODE === 'demo';
 
 const jobIdFromUrl = () => new URLSearchParams(location.search).get('job');
 
@@ -116,6 +120,12 @@ export function App() {
   // one SSE stream per job: current state first, then live updates until done/failed
   useEffect(() => {
     if (!jobId) return;
+    if (IS_DEMO_SITE) {
+      fetch(`songs/${jobId}.json`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then(setJob);
+      return;
+    }
     let es: EventSource;
     let retry: number | undefined;
     let stopped = false;
@@ -170,35 +180,43 @@ export function App() {
     <>
       <header className={jobId ? 'top' : 'top start'}>
         {jobId ? (
-          <a className="brand" href="/">
+          <a className="brand" href="./">
             Drum Tabs
           </a>
         ) : (
           <div>
             <h1>Drum Tabs</h1>
-            <p>Paste a YouTube link and get the drum part, written out and in time with the video.</p>
+            <p>
+              {IS_DEMO_SITE
+                ? 'Turns a YouTube link into the drum part, written out and in time with the video.'
+                : 'Paste a YouTube link and get the drum part, written out and in time with the video.'}
+            </p>
           </div>
         )}
-        <form onSubmit={submit}>
-          <label htmlFor="url">YouTube link</label>
-          <div className="field">
-            <input
-              id="url"
-              type="url"
-              required
-              placeholder="https://www.youtube.com/watch?v=…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-describedby={formError ? 'url-error' : undefined}
-            />
-            <button disabled={busy}>{busy ? 'Working…' : 'Get tab'}</button>
-          </div>
-          {formError && (
-            <p className="error" id="url-error" role="alert">
-              {formError}
-            </p>
-          )}
-        </form>
+        {IS_DEMO_SITE ? (
+          <DemoSongs current={jobId} />
+        ) : (
+          <form onSubmit={submit}>
+            <label htmlFor="url">YouTube link</label>
+            <div className="field">
+              <input
+                id="url"
+                type="url"
+                required
+                placeholder="https://www.youtube.com/watch?v=…"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                aria-describedby={formError ? 'url-error' : undefined}
+              />
+              <button disabled={busy}>{busy ? 'Working…' : 'Get tab'}</button>
+            </div>
+            {formError && (
+              <p className="error" id="url-error" role="alert">
+                {formError}
+              </p>
+            )}
+          </form>
+        )}
       </header>
 
       {!jobId && <Demo />}
@@ -217,7 +235,7 @@ export function App() {
                 )}
                 <div className="actions">
                   <button onClick={copy}>{copied ? 'Copied' : 'Copy tab'}</button>
-                  <a href={`/api/jobs/${job.id}/tab.txt`}>Download .txt</a>
+                  <a href={IS_DEMO_SITE ? `data:text/plain;charset=utf-8,${encodeURIComponent(job.tab)}` : `/api/jobs/${job.id}/tab.txt`} download={`${job.videoId}.txt`}>Download .txt</a>
                 </div>
                 <Key />
               </>

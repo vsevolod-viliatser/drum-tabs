@@ -47,6 +47,16 @@ button:disabled { background: #c9d3ce; cursor: default; }
 .start form { width: min(100%, 640px); }
 .start .error { font-size: 1rem; color: #ffc2b8; margin-top: 10px; max-width: none; }
 
+/* --- demo site: ready songs instead of the form --- */
+.demo-songs ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.demo-songs li a { display: block; padding: 10px 18px; border-radius: 6px; background: var(--shell-deep); color: var(--head); text-decoration: none; }
+.demo-songs li a:hover { background: #052a21; }
+.demo-songs a[aria-current] { box-shadow: inset 0 -3px var(--brass); }
+.start .demo-songs li a { background: var(--brass); color: var(--ink); font-weight: 650; }
+.start .demo-songs li a:hover { background: #f5cd6b; }
+.demo-songs p { margin: 10px 0 0; font-size: 1rem; max-width: none; color: var(--on-shell-muted); }
+.demo-songs p a { color: var(--head); }
+
 /* --- song --- */
 .job { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px 32px; align-items: start; }
 .job > h1 { grid-column: 1 / -1; margin: 20px 0 4px; font-size: clamp(1.6rem, 3.6vw, 3.25rem); letter-spacing: -0.02em; text-wrap: balance; }
