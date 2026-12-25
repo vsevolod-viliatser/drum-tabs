@@ -5,7 +5,7 @@ export const EXCHANGE = 'jobs';
 export const DEAD_EXCHANGE = 'jobs.dead';
 export const EVENTS_QUEUE = 'api.events';
 const WORKER_QUEUES = { downloader: 'download.requested', separator: 'separate.requested', transcriber: 'transcribe.requested' };
-const RETRY_DELAYS_MS = { '5s': 5_000, '30s': 30_000, '120s': 120_000 }; // must match workers/worker/common.py
+const RETRY_DELAYS_MS = { '5s': 5_000, '30s': 30_000 }; // must match workers/worker/common.py
 
 export async function assertTopology(ch: ConfirmChannel): Promise<void> {
   await ch.assertExchange(EXCHANGE, 'topic', { durable: true });
