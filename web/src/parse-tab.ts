@@ -1,4 +1,4 @@
-export const ROWS = ['CY', 'HH', 'TT', 'SD', 'BD'] as const;
+export const ROWS = ['CY', 'HH', 'TT', 'SD', 'FT', 'BD'] as const;
 
 /** One beat: its count ("1e&a", "1tl", ...) and, for each row in ROWS order, one character per cell, '-' = rest. */
 export type Beat = { count: string; rows: string[] };
@@ -18,7 +18,7 @@ export function parseTab(text: string): Line[] {
       bars: counts.map((count, bar) =>
         [...count.matchAll(/\d\D+/g)].map((beat) => ({
           count: beat[0],
-          rows: rows.map((cells) => (cells[bar] ?? '').slice(beat.index, beat.index + beat[0].length)),
+          rows: rows.map((cells) => cells[bar]?.slice(beat.index, beat.index + beat[0].length) ?? '-'.repeat(beat[0].length)),
         })),
       ),
     });

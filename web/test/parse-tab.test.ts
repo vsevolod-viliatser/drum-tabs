@@ -24,7 +24,7 @@ test('splits a bar into beats by its count line, whatever each beat is divided i
     line.bars[0].map((b) => b.count),
     ['1e&a', '2tl', '3 e & a '],
   );
-  assert.deepEqual(line.bars[0][1].rows, ['---', 'x-x', '---', 'o--', '---']);
+  assert.deepEqual(line.bars[0][1].rows, ['---', 'x-x', '---', 'o--', '---', '---']);
 });
 
 test('older tabs without a count line are sixteenths', () => {
@@ -33,7 +33,7 @@ test('older tabs without a count line are sixteenths', () => {
     bar.map((b) => b.count),
     ['1e&a', '2e&a', '3e&a', '4e&a'],
   );
-  assert.deepEqual(bar[3].rows, ['----', 'x-x-', '----', 'o---', '----']);
+  assert.deepEqual(bar[3].rows, ['----', 'x-x-', '----', 'o---', '----', '----']);
 });
 
 test('a tab with no bars is empty', () => {

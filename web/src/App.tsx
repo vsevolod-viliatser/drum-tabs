@@ -93,6 +93,8 @@ function Key() {
       <dd>
         Snare, <b>f</b> flam
       </dd>
+      <dt>FT</dt>
+      <dd>Floor tom</dd>
       <dt>BD</dt>
       <dd>Kick</dd>
       <dt>1e&amp;a</dt>

@@ -1,10 +1,11 @@
 import { divideBeats, placeHit, type Division } from './grid.js';
 
-export const INSTRUMENTS = ['CY', 'HH', 'TT', 'SD', 'BD'] as const;
+export const INSTRUMENTS = ['CY', 'HH', 'TT', 'SD', 'FT', 'BD'] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 
 export type Transcription = {
-  onsets: Record<Instrument, number[]>;
+  /** FT (floor tom) is missing when all toms are in TT. */
+  onsets: Record<Exclude<Instrument, 'FT'>, number[]> & { FT?: number[] };
   /** The HH onsets played open. Missing in results from pipeline version 1. */
   openHats?: number[];
   /** The onsets that are two strokes close together. Missing before pipeline version 3. */
@@ -13,7 +14,7 @@ export type Transcription = {
   downbeats: number[];
 };
 
-const SYMBOL: Record<Instrument, string> = { CY: 'x', HH: 'x', TT: 'o', SD: 'o', BD: 'o' };
+const SYMBOL: Record<Instrument, string> = { CY: 'x', HH: 'x', TT: 'o', SD: 'o', FT: 'o', BD: 'o' };
 // the usual tab convention: hi-hat x closed, o open; f flam
 const OPEN_HAT = 'o';
 const FLAM = 'f';
@@ -74,7 +75,7 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
     const flams = new Set(t.flams?.[name]);
     const row = new Map<string, string>();
     rows[r].forEach((position, i) => {
-      const time = t.onsets[name][i];
+      const time = t.onsets[name]![i];
       const { beat, cell } = placeHit(position, divisions, beatMs);
       const key = `${beat}:${cell}`;
       const special = flams.has(time) ? FLAM : name === 'HH' && openHats.has(time) ? OPEN_HAT : undefined;
@@ -97,9 +98,10 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
     const line = (label: string, draw: (beat: number) => string) =>
       lines.push(`${label}|${bars.map((b) => beatsOf(b).map(draw).join('')).join('|')}|`);
     lines.push(`Bar ${bars[0] + 1}`);
-    INSTRUMENTS.forEach((name, r) =>
-      line(name, (beat) => Array.from({ length: divisionOf(beat) }, (_, c) => grid[r].get(`${beat}:${c}`) ?? '-').join('')),
-    );
+    INSTRUMENTS.forEach((name, r) => {
+      if (!t.onsets[name]) return;
+      line(name, (beat) => Array.from({ length: divisionOf(beat) }, (_, c) => grid[r].get(`${beat}:${c}`) ?? '-').join(''));
+    });
     line('  ', (beat) => COUNT[divisionOf(beat)].replace('#', String((beat % BEATS_PER_BAR) + 1)));
     lines.push('');
   }
