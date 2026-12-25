@@ -1,0 +1,5 @@
+yt-dlp[default]
+demucs
+beat-this
+soundfile
+adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch

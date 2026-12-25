@@ -1,0 +1,7 @@
+pika==1.5.2
+minio==7.2.20
+demucs==4.1.0
+beat-this==1.1.0
+soundfile==0.14.0
+pretty_midi==0.2.11.post0
+adtof-pytorch @ git+https://github.com/xavriley/ADTOF-pytorch@85c192e78f716ea0b111cc8a5ee4a8f6a3a4f8a9
