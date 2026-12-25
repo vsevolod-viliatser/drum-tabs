@@ -12,6 +12,7 @@ from minio import Minio
 
 from .beats import steady_beats
 from .common import BUCKET, object_exists
+from .flams import flams
 from .hats import open_hats
 
 # ADTOF LABELS_5 = [35, 38, 47, 42, 49]
@@ -45,11 +46,15 @@ def handle(msg: dict, s3: Minio) -> dict:
         transcribe_to_midi(stem, midi, thresholds=THRESHOLDS, device="cpu")
         notes = pretty_midi.PrettyMIDI(str(midi)).instruments[0].notes
         onsets = {name: sorted(round(n.start, 4) for n in notes if n.pitch == p) for name, p in PITCHES.items()}
+        # a crash rings in the hi-hat range too, and the hand on the crash is not on the hi-hat
+        onsets["HH"] = [t for t in onsets["HH"] if all(abs(t - c) > 0.03 for c in onsets["CY"])]
         samples, rate = soundfile.read(str(stem), always_2d=True)
+        drums = samples.mean(axis=1)
 
     result = {
         "onsets": onsets,
-        "openHats": open_hats(samples.mean(axis=1), rate, onsets["HH"], onsets["SD"] + onsets["CY"]),
+        "openHats": open_hats(drums, rate, onsets["HH"], onsets["SD"] + onsets["CY"]),
+        "flams": {name: flams(drums, rate, onsets[name]) for name in ("SD", "TT")},
         "beats": [round(b, 4) for b in steady_beats([float(b) for b in beats])],
         "downbeats": [round(float(d), 4) for d in downbeats],
     }

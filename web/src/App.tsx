@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { parseTab } from './parse-tab';
 import { Player, type YouTubePlayer } from './Player';
 import { TabLine, TabView } from './TabView';
 
@@ -25,14 +26,12 @@ const STAGE_TO_STATUS: Record<string, Status> = { download: 'downloading', separ
 
 const jobIdFromUrl = () => new URLSearchParams(location.search).get('job');
 
-const GROOVE = [
-  ['x---------------', '----------------'],
-  ['--x-x-x-x-x-x-o-', 'x-x-x-x-x-x-x---'],
-  ['----------------', '-------------oo-'],
-  ['----o-------o---', '----o-------o--o'],
-  ['o-----o-o-------', 'o-----o-o-------'],
-];
-const DEMO = [0, 1].map((bar) => GROOVE.map((row) => row[bar]));
+const [DEMO] = parseTab(`Bar 1
+CY|x---------------|----------------|
+HH|--x-x-x-x-x-x-o-|x-x-x-x-x-x-x---|
+TT|----------------|-------------oo-|
+SD|----o-------o---|----o-------o--o|
+BD|o-----o-o-------|o-----o-o-------|`);
 
 /** The start page shows the product itself: two bars of tab with the playhead running. */
 function Demo() {
@@ -40,7 +39,7 @@ function Demo() {
     <div className="sheet demo" aria-hidden>
       <div className="tab">
         <div className="demo-bars">
-          <TabLine bars={DEMO} firstNumber={1} />
+          <TabLine bars={DEMO.bars} firstNumber={1} />
           <div className="demo-track">
             <div className="playhead" />
           </div>
@@ -87,11 +86,19 @@ function Key() {
         Hi-hat, <b>x</b> closed, <b>o</b> open
       </dd>
       <dt>TT</dt>
-      <dd>Toms</dd>
+      <dd>
+        Toms, <b>f</b> flam
+      </dd>
       <dt>SD</dt>
-      <dd>Snare</dd>
+      <dd>
+        Snare, <b>f</b> flam
+      </dd>
       <dt>BD</dt>
       <dd>Kick</dd>
+      <dt>1e&amp;a</dt>
+      <dd>Sixteenths</dd>
+      <dt>1tl</dt>
+      <dd>Triplets</dd>
     </dl>
   );
 }

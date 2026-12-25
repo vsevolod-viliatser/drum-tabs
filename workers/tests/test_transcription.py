@@ -5,6 +5,7 @@ import unittest
 import numpy as np
 
 from worker.beats import steady_beats
+from worker.flams import flams
 from worker.hats import open_hats
 
 RATE = 44100
@@ -46,8 +47,28 @@ class OpenHats(unittest.TestCase):
             audio[start : start + len(noise)] = noise * np.exp(-np.arange(len(noise)) / RATE / decay)
         self.assertEqual(open_hats(audio, RATE, hats, []), hats[8:])
 
+    def test_one_odd_hit_does_not_flip_the_state(self):
+        hats = [round(0.5 + 0.25 * i, 2) for i in range(12)]
+        audio = np.zeros(RATE * 4)
+        noise = np.random.default_rng(0).normal(size=int(RATE * 0.25))
+        for i, t in enumerate(hats):
+            decay = 0.055 if i == 6 else 0.3
+            start = int(t * RATE)
+            audio[start : start + len(noise)] = noise * np.exp(-np.arange(len(noise)) / RATE / decay)
+        self.assertEqual(open_hats(audio, RATE, hats, []), hats)
+
     def test_no_hats(self):
         self.assertEqual(open_hats(np.zeros(RATE), RATE, [], []), [])
+
+
+class Flams(unittest.TestCase):
+    def test_two_close_strokes_are_a_flam_one_is_not(self):
+        audio = np.zeros(RATE * 3)
+        stroke = np.random.default_rng(0).normal(size=int(RATE * 0.1)) * np.exp(-np.arange(int(RATE * 0.1)) / RATE / 0.01)
+        for t, volume in ((0.5, 1), (1.5, 0.7), (1.54, 1)):
+            start = int(t * RATE)
+            audio[start : start + len(stroke)] += volume * stroke
+        self.assertEqual(flams(audio, RATE, [0.5, 1.54]), [1.54])
 
 
 if __name__ == "__main__":

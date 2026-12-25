@@ -4,9 +4,9 @@ import numpy as np
 from scipy.signal import butter, sosfiltfilt
 
 BAND_HZ = (3000, 6000)
-# closed hits measured around -25 dB (In Bloom verse) and -40 (Tame Impala), open ones -9..-14 (In Bloom chorus)
-OPEN_ABOVE_DB = -16  # quietest moment before the next hit, relative to the hit itself
-NEIGHBOURS = 1  # hits on each side
+# ring level in dB, mean and spread. Measured: In Bloom verse -25, Tame Impala -40; In Bloom chorus and intro groove -9..-14
+CLOSED_DB, OPEN_DB, SPREAD_DB = -25, -12, 6
+SWITCH_COST = 2.0  # the foot rarely moves between two hits, so a change needs clear evidence
 
 
 def ring_db(audio: np.ndarray, rate: int, hats: list[float], others: list[float]) -> np.ndarray:
@@ -31,9 +31,21 @@ def ring_db(audio: np.ndarray, rate: int, hats: list[float], others: list[float]
 
 
 def open_hats(audio: np.ndarray, rate: int, hats: list[float], others: list[float]) -> list[float]:
-    """The hi-hat hits played open. A median over neighbours, because one hit is noisy and the foot rarely moves every hit."""
+    """The hi-hat hits played open: the cheapest closed/open sequence for the whole song (Viterbi)."""
     if not hats:
         return []
-    ring = np.pad(ring_db(audio, rate, hats, others), NEIGHBOURS, mode="edge")
-    smooth = np.median(np.lib.stride_tricks.sliding_window_view(ring, 2 * NEIGHBOURS + 1), axis=1)
-    return [t for t, db in zip(hats, smooth) if db > OPEN_ABOVE_DB]
+    ring = np.clip(ring_db(audio, rate, hats, others), CLOSED_DB, OPEN_DB)
+    costs = np.stack([(ring - CLOSED_DB) ** 2, (ring - OPEN_DB) ** 2], axis=1) / (2 * SPREAD_DB**2)
+
+    total = costs[0]
+    came_from = []
+    for cost in costs[1:]:
+        switched = total[::-1] + SWITCH_COST < total
+        came_from.append(np.where(switched, [1, 0], [0, 1]))
+        total = np.minimum(total, total[::-1] + SWITCH_COST) + cost
+    state = int(np.argmin(total))
+    states = [state]
+    for previous in reversed(came_from):
+        state = int(previous[state])
+        states.append(state)
+    return [t for t, is_open in zip(hats, reversed(states)) if is_open]

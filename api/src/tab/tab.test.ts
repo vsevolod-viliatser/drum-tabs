@@ -59,6 +59,29 @@ describe('open hi-hats', () => {
   });
 });
 
+describe('fast rolls', () => {
+  const roll = Array.from({ length: 8 }, (_, i) => 1 + i * 0.0625); // 1/32 at 120 BPM, on beat 3
+
+  it('draws only the beat with the roll on a 1/32 grid and keeps every hit', () => {
+    const { text } = buildTab({ onsets: { ...empty, SD: roll, BD: [0, 1, 2] }, beats, downbeats }, 'Song');
+    expect(row(text, 'SD')).toBe('SD|--------oooooooo----|----------------|----------------|');
+    expect(row(text, 'BD')).toBe('BD|o-------o-----------|o---------------|----------------|');
+    expect(row(text, '  ')).toBe('  |1e&a2e&a3 e & a 4e&a|1e&a2e&a3e&a4e&a|1e&a2e&a3e&a4e&a|');
+  });
+
+  it('wraps to a new line once a line is full, and numbers it by its first bar', () => {
+    const { text } = buildTab({ onsets: { ...empty, SD: roll }, beats, downbeats }, 'Song');
+    expect(text.match(/^Bar \d+$/gm)).toEqual(['Bar 1', 'Bar 4']);
+  });
+});
+
+describe('flams', () => {
+  it('marks a flam with f, also when a plain hit shares its cell', () => {
+    const t: Transcription = { onsets: { ...empty, SD: [0.5, 1.5, 1.52] }, flams: { SD: [1.5] }, beats, downbeats };
+    expect(row(buildTab(t, 'Song').text, 'SD')).toBe('SD|----o-------f---|----------------|----------------|----------------|');
+  });
+});
+
 describe('beatsFromBarOne', () => {
   it('drops the pickup beats before the first "1"', () => {
     const t: Transcription = { onsets: empty, beats, downbeats: [0.5, 2.5, 4.5, 6.5] };

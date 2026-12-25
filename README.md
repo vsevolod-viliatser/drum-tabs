@@ -93,7 +93,7 @@ spike/     Stage 0 throwaway quality spike and its results
 
 ## Limits
 
-- 4/4 on a 1/16 grid only, so triplet fills are approximated. ADTOF has one class for all cymbals (crash and ride together).
+- 4/4 only. Each beat is split into sixteenths, triplets or 1/32 by the timing of its hits. ADTOF has one class for all cymbals (crash and ride together).
 - Open hi-hats are judged by how long each hit rings, so loose, half-open playing can flip between `x` and `o`.
 - YouTube changes often break yt-dlp. From cloud IPs it is frequently blocked.
 - Personal, educational project. Audio is stored temporarily and never served back.
