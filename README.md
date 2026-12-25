@@ -79,7 +79,7 @@ flowchart LR
 | Failure | What happens |
 |---|---|
 | Worker crashes mid-song | Message is unacked, so RabbitMQ redelivers it. Workers are idempotent: an output that already exists is not recomputed. |
-| Transient error (network, 5xx) | Retried with backoff through TTL queues `jobs.retry.{5s,30s,120s}` that dead-letter back to the main exchange with the original routing key. One queue per delay avoids per-message-TTL head-of-line blocking. |
+| Transient error (network, 5xx) | Retried with backoff through TTL queues `jobs.retry.{5s,30s}` that dead-letter back to the main exchange with the original routing key. One queue per delay avoids per-message-TTL head-of-line blocking. |
 | Permanent error (unavailable or private video, song over 10 min) | No retry: `*.failed` event, job → `failed`, message parked in `<queue>.dlq` for inspection. |
 | Duplicate or late event | State transitions are conditional (`UPDATE … WHERE status = <expected>`), so a replayed event is a no-op. |
 | A publish lost between DB write and broker | A reaper re-sends the current stage's command for jobs stuck over 10 minutes (3 tries, then `failed`). Safe because workers are idempotent. |
