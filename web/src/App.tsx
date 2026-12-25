@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { DemoSongs } from './DemoSongs';
+import { Metronome } from './Metronome';
 import { parseTab } from './parse-tab';
 import { Player, type YouTubePlayer } from './Player';
 import { TabLine, TabView } from './TabView';
@@ -80,6 +81,24 @@ function CountIn({ job }: { job: Job }) {
   );
 }
 
+const onHashChange = (notify: () => void) => {
+  addEventListener('hashchange', notify);
+  return () => removeEventListener('hashchange', notify);
+};
+
+function Pages({ metronome }: { metronome: boolean }) {
+  return (
+    <nav className="pages" aria-label="Pages">
+      <a href="#tab" aria-current={metronome ? undefined : 'page'}>
+        Drum tab
+      </a>
+      <a href="#metronome" aria-current={metronome ? 'page' : undefined}>
+        Metronome
+      </a>
+    </nav>
+  );
+}
+
 function Key() {
   return (
     <dl className="key">
@@ -116,6 +135,7 @@ export function App() {
   const [formError, setFormError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const player = useRef<YouTubePlayer>(null);
+  const metronome = useSyncExternalStore(onHashChange, () => location.hash === '#metronome');
 
   // one SSE stream per job: current state first, then live updates until done/failed
   useEffect(() => {
@@ -176,9 +196,24 @@ export function App() {
 
   const busy = !!job && job.status !== 'done' && job.status !== 'failed';
 
+  if (metronome) {
+    return (
+      <>
+        <header className="top">
+          <a className="brand" href="./">
+            Drum Tabs
+          </a>
+          <Pages metronome />
+        </header>
+        <Metronome key={job?.bpm} songBpm={job?.bpm ?? null} />
+      </>
+    );
+  }
+
   return (
     <>
       <header className={jobId ? 'top' : 'top start'}>
+        <Pages metronome={false} />
         {jobId ? (
           <a className="brand" href="./">
             Drum Tabs
