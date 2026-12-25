@@ -1,0 +1,12 @@
+FROM denoland/deno:bin-2.6.3 AS deno
+
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# yt-dlp needs a JS runtime to solve YouTube signatures; deno is enabled by default
+COPY --from=deno /deno /usr/local/bin/deno
+WORKDIR /app
+COPY requirements.downloader.txt .
+RUN pip install --no-cache-dir -r requirements.downloader.txt
+COPY worker ./worker
+ENV PYTHONUNBUFFERED=1
+CMD ["python", "-m", "worker", "downloader"]

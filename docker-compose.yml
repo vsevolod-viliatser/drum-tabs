@@ -1,0 +1,85 @@
+x-amqp: &amqp amqp://drumtabs:drumtabs@rabbitmq:5672
+x-s3-env: &s3-env
+  S3_ACCESS_KEY: drumtabs
+  S3_SECRET_KEY: drumtabs-secret
+  S3_BUCKET: drumtabs
+
+x-worker: &worker
+  restart: unless-stopped
+  depends_on:
+    rabbitmq: { condition: service_healthy }
+    s3: { condition: service_started }
+  environment:
+    <<: *s3-env
+    AMQP_URL: *amqp
+    S3_ENDPOINT: s3:9000
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: drumtabs, POSTGRES_PASSWORD: drumtabs, POSTGRES_DB: drumtabs }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: pg_isready -U drumtabs
+      interval: 2s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment: { RABBITMQ_DEFAULT_USER: drumtabs, RABBITMQ_DEFAULT_PASS: drumtabs }
+    ports: ['15672:15672'] # management UI: http://localhost:15672 (drumtabs / drumtabs)
+    volumes: [rabbitmq:/var/lib/rabbitmq]
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 5s
+      retries: 30
+
+  s3: # S3-compatible storage for audio and stems (claim-check: only keys go through the broker)
+    image: rustfs/rustfs:1.1.0
+    environment:
+      RUSTFS_ACCESS_KEY: drumtabs
+      RUSTFS_SECRET_KEY: drumtabs-secret
+      RUSTFS_CONSOLE_ENABLE: 'true'
+    ports: ['9001:9001'] # console: http://localhost:9001
+    volumes: [s3data:/data]
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      s3: { condition: service_started }
+    environment:
+      <<: *s3-env
+      DATABASE_URL: postgres://drumtabs:drumtabs@postgres:5432/drumtabs
+      AMQP_URL: *amqp
+      S3_HOST: s3
+      S3_PORT: 9000
+
+  web:
+    build: ./web
+    depends_on: [api]
+    ports: ['8080:80'] # http://localhost:8080
+
+  downloader: # network-bound
+    <<: *worker
+    build: { context: ./workers, dockerfile: Dockerfile.downloader }
+
+  separator: # heavy CPU (Demucs); scale with `docker compose up --scale separator=2`
+    <<: *worker
+    build: { context: ./workers, dockerfile: Dockerfile.ml }
+    command: ['python', '-m', 'worker', 'separator']
+    volumes: [models:/models]
+
+  transcriber: # lighter CPU (ADTOF + beat tracking)
+    <<: *worker
+    build: { context: ./workers, dockerfile: Dockerfile.ml }
+    command: ['python', '-m', 'worker', 'transcriber']
+    volumes: [models:/models]
+
+volumes:
+  pgdata:
+  rabbitmq:
+  s3data:
+  models:
