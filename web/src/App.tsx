@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { TabView } from './TabView';
 
 type Status = 'downloading' | 'separating' | 'transcribing' | 'done' | 'failed';
 type Job = {
   id: string;
   status: Status;
   title: string | null;
+  videoId: string;
   bpm: number | null;
   tab: string | null;
   error: string | null;
@@ -113,15 +115,26 @@ export function App() {
 
           {job.status === 'failed' && <p className="error">Failed: {job.error}</p>}
 
-          {job.tab && (
-            <>
-              <div className="actions">
-                <button onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-                <a href={`/api/jobs/${job.id}/tab.txt`}>Download .txt</a>
+          <div className="player-and-tab">
+            <iframe
+              key={job.videoId} // a new src on the same iframe would add a browser-history entry
+              className="player"
+              src={`https://www.youtube-nocookie.com/embed/${job.videoId}`}
+              title={job.title ?? 'YouTube video'}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+            {job.tab && (
+              <div className="tab-column">
+                <div className="actions">
+                  {!!job.bpm && <span className="bpm">~{job.bpm} BPM</span>}
+                  <button onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+                  <a href={`/api/jobs/${job.id}/tab.txt`}>Download .txt</a>
+                </div>
+                <TabView text={job.tab} />
               </div>
-              <pre className="tab">{job.tab}</pre>
-            </>
-          )}
+            )}
+          </div>
         </section>
       )}
     </main>
