@@ -3,9 +3,7 @@ import { parseTab, ROWS, type Bar } from './parse-tab';
 import type { YouTubePlayer } from './Player';
 import { tabPosition } from './playhead';
 
-const NAMES: Record<(typeof ROWS)[number], string> = { CY: 'cymbals', HH: 'hi-hat', TT: 'toms', SD: 'snare', BD: 'kick' };
 const BARS_PER_LINE = 4;
-const COUNT = '1e&a2e&a3e&a4e&a';
 
 /** A run of rests stays one text node, each hit gets its own element. */
 const splitHits = (cells: string) => cells.match(/-+|[^-]/g) ?? [];
@@ -22,8 +20,27 @@ function BarView({ bar, number }: { bar: Bar; number: number }) {
         ))}
       </div>
       <div className="count" aria-hidden>
-        {COUNT}
+        {[1, 2, 3, 4].map((beat) => (
+          <span key={beat}>
+            <i>{beat}</i>e&a
+          </span>
+        ))}
       </div>
+    </div>
+  );
+}
+
+export function TabLine({ bars, firstNumber }: { bars: Bar[]; firstNumber: number }) {
+  return (
+    <div className="tab-line">
+      <div className="row-names">
+        {ROWS.map((r) => (
+          <div key={r}>{r}</div>
+        ))}
+      </div>
+      {bars.map((bar, i) => (
+        <BarView key={i} bar={bar} number={firstNumber + i} />
+      ))}
     </div>
   );
 }
@@ -69,22 +86,8 @@ export const TabView = memo(function TabView({ text, beats, playerRef }: Props) 
     <div className="tab" ref={tab} tabIndex={0} role="region" aria-label="Drum tab">
       <div className="playhead" ref={playhead} hidden />
       {parseTab(text).map((bars, line) => (
-        <div className="tab-line" key={line}>
-          <div className="row-names">
-            {ROWS.map((r) => (
-              <div key={r}>{r}</div>
-            ))}
-          </div>
-          {bars.map((bar, i) => (
-            <BarView key={i} bar={bar} number={line * BARS_PER_LINE + i + 1} />
-          ))}
-        </div>
+        <TabLine key={line} bars={bars} firstNumber={line * BARS_PER_LINE + 1} />
       ))}
-      <p className="legend">
-        {ROWS.map((r) => `${r} ${NAMES[r]}`).join(' · ')}
-        <br />
-        HH: x closed, o open
-      </p>
     </div>
   );
 });

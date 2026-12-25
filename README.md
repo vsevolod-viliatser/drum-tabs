@@ -2,7 +2,7 @@
 
 Paste a YouTube link, get the drum part as a tab.
 
-![Drum Tabs: The White Stripes, Seven Nation Army](docs/img/screenshot.png)
+![Drum Tabs: Tame Impala, The Less I Know The Better](docs/img/screenshot.png)
 
 ```
 Tame Impala - The Less I Know The Better (Audio)
