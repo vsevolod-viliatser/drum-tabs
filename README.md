@@ -6,6 +6,8 @@ Paste a YouTube link, get the drum part as a tab.
 
 ![The chorus of The Less I Know The Better, with the playhead moving along with the video](docs/img/screenshot.png)
 
+**[Try the demo](https://vsevolod-viliatser.github.io/drum-tabs/)**: three songs transcribed ahead. The full pipeline runs locally, because YouTube often blocks downloads from cloud servers.
+
 The red line follows the video. The same tab as text, to copy or download:
 
 ```

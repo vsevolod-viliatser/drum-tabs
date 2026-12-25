@@ -6,7 +6,8 @@
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
-    "lib": ["es2023", "dom"]
+    "lib": ["es2023", "dom"],
+    "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"]
 }
