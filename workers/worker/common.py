@@ -17,7 +17,7 @@ from minio import Minio
 from minio.error import S3Error
 
 EXCHANGE = "jobs"
-RETRY_DELAYS = ["5s", "30s", "120s"]  # exchange jobs.retry.<delay>, index = attempt - 1
+RETRY_DELAYS = ["5s", "30s"]  # exchange jobs.retry.<delay>, index = attempt - 1
 MAX_ATTEMPTS = 3
 BUCKET = os.environ.get("S3_BUCKET", "drumtabs")
 

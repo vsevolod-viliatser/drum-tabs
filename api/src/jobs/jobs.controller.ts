@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Header, HttpCode, NotFoundException, Param, Post, Res, Sse, type MessageEvent } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, NotFoundException, Param, Post, Res, Sse, type MessageEvent } from '@nestjs/common';
 import type { Response } from 'express';
 import { filter, from, map, merge, Observable, takeWhile } from 'rxjs';
 import { z } from 'zod';
@@ -50,7 +50,6 @@ export class JobsController {
   }
 
   @Get(':id/tab.txt')
-  @HttpCode(200)
   @Header('Content-Type', 'text/plain; charset=utf-8')
   async tab(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     const job = await this.find(id);
