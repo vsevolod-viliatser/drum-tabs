@@ -114,20 +114,29 @@ export function App() {
   // one SSE stream per job: current state first, then live updates until done/failed
   useEffect(() => {
     if (!jobId) return;
-    const es = new EventSource(`/api/jobs/${jobId}/events`);
-    es.onmessage = (e) => {
-      const next: Job = JSON.parse(e.data);
-      setJob(next);
-      if (next.status === 'done' || next.status === 'failed') es.close();
+    let es: EventSource;
+    let retry: number | undefined;
+    let stopped = false;
+    const connect = () => {
+      es = new EventSource(`/api/jobs/${jobId}/events`);
+      es.onmessage = (e) => {
+        const next: Job = JSON.parse(e.data);
+        setJob(next);
+        if (next.status === 'done' || next.status === 'failed') es.close();
+      };
+      // EventSource gives up for good on a 502, which is what nginx answers while the api restarts, so reconnect by hand
+      es.onerror = async () => {
+        es.close();
+        const res = await fetch(`/api/jobs/${jobId}`).catch(() => null);
+        if (!stopped && res?.status !== 404) retry = window.setTimeout(connect, 2000);
+      };
     };
-    es.onerror = () => {
-      // stream ended or api restarted: fall back to one plain read
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
       es.close();
-      fetch(`/api/jobs/${jobId}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((j) => j && setJob(j));
     };
-    return () => es.close();
   }, [jobId]);
 
   async function submit(e: FormEvent) {
@@ -137,9 +146,10 @@ export function App() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }),
-    });
+    }).catch(() => null);
+    if (!res || res.status >= 500) return setFormError('The server is not responding. Try again in a minute.');
     const body = await res.json();
-    if (!res.ok) return setFormError(body.message ?? 'Something went wrong');
+    if (!res.ok) return setFormError(`Can’t use that link: ${body.message}`);
     setJob(body);
     setJobId(body.id);
     history.replaceState(null, '', `?job=${body.id}`);
@@ -183,7 +193,7 @@ export function App() {
           </div>
           {formError && (
             <p className="error" id="url-error" role="alert">
-              Can’t use that link: {formError}
+              {formError}
             </p>
           )}
         </form>

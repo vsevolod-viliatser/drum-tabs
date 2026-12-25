@@ -82,8 +82,9 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       .returning();
     if (!job) return { job: (await findActive())!, created: false };
 
-    // if this publish is lost, the reaper re-sends it once the job goes stale
-    await this.drive(job);
+    // not awaited: with the broker down the message waits in memory until it reconnects, and the request must not hang.
+    // If the api dies before that, the reaper re-sends it once the job goes stale.
+    this.drive(job).catch((e) => this.log.error(`jobId=${job.id} publish failed: ${e.message}`));
     return { job, created: true };
   }
 

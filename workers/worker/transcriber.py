@@ -44,7 +44,9 @@ def handle(msg: dict, s3: Minio) -> dict:
         beats, downbeats = beat_tracker(str(audio))  # beats on the full mix, hits on the drum stem
 
         transcribe_to_midi(stem, midi, thresholds=THRESHOLDS, device="cpu")
-        notes = pretty_midi.PrettyMIDI(str(midi)).instruments[0].notes
+        notes = [n for i in pretty_midi.PrettyMIDI(str(midi)).instruments for n in i.notes]
+        if not notes or len(beats) < 2:
+            return {"error": "no drums found in this video"}
         onsets = {name: sorted(round(n.start, 4) for n in notes if n.pitch == p) for name, p in PITCHES.items()}
         # a crash rings in the hi-hat range too, and the hand on the crash is not on the hi-hat
         onsets["HH"] = [t for t in onsets["HH"] if all(abs(t - c) > 0.03 for c in onsets["CY"])]

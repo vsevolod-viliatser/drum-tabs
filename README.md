@@ -53,7 +53,7 @@ flowchart LR
 1. **downloader** fetches the audio with yt-dlp.
 2. **separator** isolates the drum stem with Demucs (`htdemucs`).
 3. **transcriber** detects hits on the stem with ADTOF (kick, snare, toms, hi-hat, cymbals) and beats/downbeats on the full mix with beat-this. It then keeps the beats on one tempo level and marks open hi-hats.
-4. **api** quantizes hits onto a 1/16 grid relative to the tracked beats and renders the tab.
+4. **api** places hits between the tracked beats, splitting each beat into sixteenths, triplets or 1/32, and renders the tab.
 
 ### Design decisions
 
@@ -71,6 +71,8 @@ flowchart LR
 | Permanent error (unavailable or private video, song over 10 min) | No retry: `*.failed` event, job → `failed`, message parked in `<queue>.dlq` for inspection. |
 | Duplicate or late event | State transitions are conditional (`UPDATE … WHERE status = <expected>`), so a replayed event is a no-op. |
 | A publish lost between DB write and broker | A reaper re-sends the current stage's command for jobs stuck over 10 minutes (3 tries, then `failed`). Safe because workers are idempotent. |
+| RabbitMQ is down when a link is pasted | The request still returns at once. The command waits in the api's memory and goes out on reconnect; if the api dies too, the reaper sends it. |
+| Api restarts while a page is open | The page reconnects to the SSE stream, whose first message is the current state, so progress carries on. |
 | Same link pasted twice | A partial unique index on `(video_id, pipeline_version) WHERE status <> 'failed'` collapses concurrent requests into one job; a finished song is returned from cache. |
 | Long CPU job vs broker heartbeats | Handlers run off the pika I/O thread, which keeps answering heartbeats. |
 
