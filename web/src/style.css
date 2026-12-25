@@ -57,6 +57,31 @@ button:disabled { background: #c9d3ce; cursor: default; }
 .demo-songs p { margin: 10px 0 0; font-size: 1rem; max-width: none; color: var(--on-shell-muted); }
 .demo-songs p a { color: var(--head); }
 
+.pages { display: flex; gap: 24px; }
+.pages a { padding: 6px 0; color: var(--on-shell-muted); text-decoration: none; }
+.pages a:hover { color: var(--head); }
+.pages a[aria-current] { color: var(--head); box-shadow: 0 2px var(--brass); }
+.top:not(.start) .brand { order: -1; }
+.top:not(.start) .pages { margin-right: auto; }
+
+/* --- metronome: the same count as the progress screen, in time --- */
+.metronome { display: grid; gap: 32px; max-width: 900px; }
+.metronome h1 { margin: 20px 0 0; font-size: clamp(1.6rem, 3.6vw, 3.25rem); letter-spacing: -0.02em; }
+.pulse { display: grid; list-style: none; margin: 0; padding: 0; font: 850 clamp(2.6rem, 11vw, 9rem) / 1 'Anybody Variable', sans-serif; font-stretch: 100%; color: #2b6554; }
+.pulse .now { color: var(--head); }
+.pulse .now:first-child { color: var(--brass); }
+.tempo { display: grid; grid-template-columns: auto 48px minmax(0, 1fr) 48px; align-items: center; gap: 16px; color: var(--on-shell-muted); }
+.tempo output { min-width: 9.5rem; }
+.tempo b { font: 850 3.25rem / 1 'Anybody Variable', sans-serif; font-variant-numeric: tabular-nums; color: var(--head); }
+.tempo input { padding: 0; accent-color: var(--brass); height: 44px; }
+.tempo button { padding: 10px 0; }
+.tempo button, .quiet { background: var(--shell-deep); color: var(--head); }
+.tempo button:hover:enabled, .quiet:hover:enabled { background: #052a21; }
+.settings { display: flex; flex-wrap: wrap; align-items: end; gap: 16px 24px; }
+.settings label { position: static; width: auto; height: auto; clip-path: none; display: grid; gap: 6px; color: var(--on-shell-muted); }
+.settings select { font: inherit; padding: 10px 14px; border: 0; border-radius: 6px; background: var(--head); color: var(--ink); }
+.go { justify-self: start; min-width: 200px; padding: 16px 32px; font-size: 1.25rem; }
+
 /* --- song --- */
 .job { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px 32px; align-items: start; }
 .job > h1 { grid-column: 1 / -1; margin: 20px 0 4px; font-size: clamp(1.6rem, 3.6vw, 3.25rem); letter-spacing: -0.02em; text-wrap: balance; }
@@ -112,6 +137,8 @@ aside { grid-column: 2; grid-row: 2; position: sticky; top: 24px; }
 @keyframes run { to { transform: translateX(100cqi); } }
 
 @media (max-width: 1000px) {
+  .tempo { grid-template-columns: 48px minmax(0, 1fr) 48px; }
+  .tempo output { grid-column: 1 / -1; }
   .job { grid-template-columns: minmax(0, 1fr); }
   aside { grid-column: 1; grid-row: auto; position: static; }
   .player, .actions, .key { max-width: 480px; }
