@@ -121,7 +121,7 @@ spike/     Stage 0 throwaway quality spike and its results
 
 ## Limits
 
-- 4/4 only. Each beat is split into sixteenths, triplets or 1/32 by the timing of its hits. ADTOF has one class for all cymbals (crash and ride together).
+- Bars of four or three beats (6/8 comes out as 3/4), with single short bars in between. 5/4 and 7/4 are drawn in 4/4: the tracker's downbeats are too erratic there. Each beat is split into sixteenths, triplets or 1/32 by the timing of its hits. ADTOF has one class for all cymbals (crash and ride together).
 - Open hi-hats are judged by how long each hit rings, so loose, half-open playing can flip between `x` and `o`.
 - Floor tom or not is judged by pitch within the song. A song with a single tom gets it written as the floor tom.
 - YouTube changes often break yt-dlp. From cloud IPs it is frequently blocked.
