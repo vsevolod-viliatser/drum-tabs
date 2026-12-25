@@ -45,7 +45,10 @@ button:disabled { opacity: 0.5; cursor: default; }
   .player-and-tab { grid-template-columns: minmax(0, 1fr); }
   .player { position: static; max-width: 560px; }
 }
-.tab { background: #1a1b1e; border-radius: 8px; padding: 16px 20px 16px 0; overflow-x: auto; }
+/* scroll margins: keep the next line in view, and clear the sticky row names */
+.bar { scroll-margin: 40px 0 180px 80px; }
+.playhead { position: absolute; top: 0; left: -1px; width: 2px; background: var(--accent); box-shadow: 0 0 8px var(--accent); pointer-events: none; }
+.tab { position: relative; background: #1a1b1e; border-radius: 8px; padding: 16px 20px 16px 0; overflow-x: auto; }
 .tab:focus-visible { outline: 2px solid var(--accent); }
 .tab-line { display: grid; grid-template-columns: 72px repeat(4, 1fr); min-width: 720px; }
 .tab-line + .tab-line { margin-top: 16px; }

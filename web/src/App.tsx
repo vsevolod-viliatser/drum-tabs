@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Player, type YouTubePlayer } from './Player';
 import { TabView } from './TabView';
 
 type Status = 'downloading' | 'separating' | 'transcribing' | 'done' | 'failed';
@@ -9,6 +10,7 @@ type Job = {
   videoId: string;
   bpm: number | null;
   tab: string | null;
+  beats: number[] | null;
   error: string | null;
   failedStage: string | null;
 };
@@ -29,6 +31,7 @@ export function App() {
   const [job, setJob] = useState<Job | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const player = useRef<YouTubePlayer>(null);
 
   // one SSE stream per job: current state first, then live updates until done/failed
   useEffect(() => {
@@ -116,14 +119,7 @@ export function App() {
           {job.status === 'failed' && <p className="error">Failed: {job.error}</p>}
 
           <div className="player-and-tab">
-            <iframe
-              key={job.videoId} // a new src on the same iframe would add a browser-history entry
-              className="player"
-              src={`https://www.youtube-nocookie.com/embed/${job.videoId}`}
-              title={job.title ?? 'YouTube video'}
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
+            <Player key={job.videoId} videoId={job.videoId} title={job.title ?? 'YouTube video'} playerRef={player} />
             {job.tab && (
               <div className="tab-column">
                 <div className="actions">
@@ -131,7 +127,7 @@ export function App() {
                   <button onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
                   <a href={`/api/jobs/${job.id}/tab.txt`}>Download .txt</a>
                 </div>
-                <TabView text={job.tab} />
+                <TabView text={job.tab} beats={job.beats ?? []} playerRef={player} />
               </div>
             )}
           </div>

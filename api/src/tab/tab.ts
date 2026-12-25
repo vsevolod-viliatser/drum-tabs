@@ -28,6 +28,9 @@ function downbeatPhase(beats: number[], downbeats: number[]): number {
   return votes.indexOf(Math.max(...votes));
 }
 
+/** Beat times starting at the "1" of bar 1, so clients can map playback time onto the tab. */
+export const beatsFromBarOne = (t: Transcription) => t.beats.slice(downbeatPhase(t.beats, t.downbeats));
+
 /** Position of time t in beats (fractional), relative to the tracked beats, so tempo drift stays aligned. */
 function beatPosition(beats: number[], t: number): number {
   let i = 0;

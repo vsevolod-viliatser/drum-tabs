@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { filter, from, map, merge, Observable, takeWhile } from 'rxjs';
 import { z } from 'zod';
 import type { Job } from '../db/schema.js';
+import { beatsFromBarOne } from '../tab/tab.js';
 import { parseVideoId } from '../youtube/video-id.js';
 import { isTerminal, JobsService } from './jobs.service.js';
 
@@ -16,6 +17,7 @@ const view = (j: Job) => ({
   videoId: j.videoId,
   bpm: j.bpm,
   tab: j.tab,
+  beats: j.transcription && beatsFromBarOne(j.transcription),
   error: j.error,
   failedStage: j.failedStage,
   createdAt: j.createdAt,
