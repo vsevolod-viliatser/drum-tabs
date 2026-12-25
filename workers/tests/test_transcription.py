@@ -22,6 +22,11 @@ class SteadyBeats(unittest.TestCase):
         beats = list(np.arange(0, 30, 0.5))
         self.assertEqual(steady_beats(beats), beats)
 
+    def test_beats_misplaced_by_a_two_against_three_rhythm(self):
+        beats = np.arange(0, 24, 0.75)
+        tracked = [*beats[beats <= 9], 9.5, 10, 10.5, 11, 11.5, *beats[beats >= 12]]
+        self.assertTrue(np.allclose(steady_beats(tracked), beats))
+
     def test_real_tempo_change_is_kept(self):
         beats = [*np.arange(0, 20, 0.5), *np.arange(20, 40, 0.6)]
         self.assertEqual(steady_beats(beats), beats)

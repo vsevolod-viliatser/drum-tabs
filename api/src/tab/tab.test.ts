@@ -62,11 +62,11 @@ describe('open hi-hats', () => {
 describe('fast rolls', () => {
   const roll = Array.from({ length: 8 }, (_, i) => 1 + i * 0.0625); // 1/32 at 120 BPM, on beat 3
 
-  it('draws only the beat with the roll on a 1/32 grid and keeps every hit', () => {
+  it('draws only the bar with the roll wide and keeps every hit', () => {
     const { text } = buildTab({ onsets: { ...empty, SD: roll, BD: [0, 1, 2] }, beats, downbeats }, 'Song');
-    expect(row(text, 'SD')).toBe('SD|--------oooooooo----|----------------|----------------|');
-    expect(row(text, 'BD')).toBe('BD|o-------o-----------|o---------------|----------------|');
-    expect(row(text, '  ')).toBe('  |1e&a2e&a3 e & a 4e&a|1e&a2e&a3e&a4e&a|1e&a2e&a3e&a4e&a|');
+    expect(row(text, 'SD')).toBe('SD|----------------oooooooo--------|----------------|----------------|');
+    expect(row(text, 'BD')).toBe('BD|o---------------o---------------|o---------------|----------------|');
+    expect(row(text, '  ')).toBe('  |1 e & a 2 e & a 3 e & a 4 e & a |1e&a2e&a3e&a4e&a|1e&a2e&a3e&a4e&a|');
   });
 
   it('wraps to a new line once a line is full, and numbers it by its first bar', () => {
@@ -86,5 +86,17 @@ describe('beatsFromBarOne', () => {
   it('drops the pickup beats before the first "1"', () => {
     const t: Transcription = { onsets: empty, beats, downbeats: [0.5, 2.5, 4.5, 6.5] };
     expect(beatsFromBarOne(t)).toEqual(beats.slice(1));
+  });
+});
+
+describe('triplet songs', () => {
+  const beats = Array.from({ length: 9 }, (_, i) => i * 0.76);
+  const at = (beat: number, ...thirds: number[]) => thirds.map((t) => (beat + t / 3) * 0.76);
+
+  it('spaces plain triplets like the sextuplets in the same bar, and counts silent beats in triplets', () => {
+    const SD = [...at(0, 0, 0.5, 1, 1.5, 2, 2.5), ...at(1, 0, 1, 2), ...at(2, 0, 1, 2)];
+    const { text } = buildTab({ onsets: { ...empty, SD }, beats, downbeats: [0] }, 'Song');
+    expect(text).toContain('SD|oooooo' + 'o-o-o-' + 'o-o-o-' + '------|------------|');
+    expect(text).toContain('  |1 t l 2 t l 3 t l 4 t l |1tl2tl3tl4tl|');
   });
 });

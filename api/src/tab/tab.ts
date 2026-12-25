@@ -67,7 +67,9 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
   const shift = late.length ? median(late) / 4 : 0;
   const rows = raw.map((row) => row.map((p) => p - shift));
   const divisions = divideBeats(rows, beatMs);
-  const divisionOf = (beat: number) => divisions.get(beat) ?? 4;
+  const triplets = [...divisions.values()].filter((d) => d % 3 === 0).length;
+  const silent: Division = triplets > divisions.size / 2 ? 3 : 4; // beats without hits are counted like the rest of the song
+  const divisionOf = (beat: number) => divisions.get(beat) ?? silent;
 
   const openHats = new Set(t.openHats);
   // `beat:cell` -> symbol, for each row
@@ -86,7 +88,11 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
   });
 
   const beatsOf = (bar: number) => Array.from({ length: BEATS_PER_BAR }, (_, i) => bar * BEATS_PER_BAR + i);
-  const widthOf = (bar: number) => beatsOf(bar).reduce((sum, beat) => sum + (divisionOf(beat) > 4 ? 8 : 4), 0);
+  // one fine beat makes the whole bar wide, so that equal time takes equal space within a bar
+  const isWide = (bar: number) => beatsOf(bar).some((beat) => divisionOf(beat) > 4);
+  const widthOf = (bar: number) => (isWide(bar) ? 32 : 16);
+  /** A plain beat in a wide bar is drawn on twice as many cells, the added ones empty. */
+  const isStretched = (beat: number) => divisionOf(beat) <= 4 && isWide(Math.floor(beat / BEATS_PER_BAR));
   const lines = [title, `Tempo: ~${bpm} BPM`, ''];
   for (let bar = 0; bar < barCount; ) {
     const bars = [bar];
@@ -100,9 +106,9 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
     lines.push(`Bar ${bars[0] + 1}`);
     INSTRUMENTS.forEach((name, r) => {
       if (!t.onsets[name]) return;
-      line(name, (beat) => Array.from({ length: divisionOf(beat) }, (_, c) => grid[r].get(`${beat}:${c}`) ?? '-').join(''));
+      line(name, (beat) => Array.from({ length: divisionOf(beat) }, (_, c) => (grid[r].get(`${beat}:${c}`) ?? '-') + (isStretched(beat) ? '-' : '')).join(''));
     });
-    line('  ', (beat) => COUNT[divisionOf(beat)].replace('#', String((beat % BEATS_PER_BAR) + 1)));
+    line('  ', (beat) => COUNT[(divisionOf(beat) * (isStretched(beat) ? 2 : 1)) as Division].replace('#', String((beat % BEATS_PER_BAR) + 1)));
     lines.push('');
   }
   return { text: lines.join('\n'), bpm };

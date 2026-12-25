@@ -4,7 +4,7 @@ export type Cell = { beat: number; cell: number };
 
 // Cost of choosing a division before looking at the hits: the plainer reading wins unless the timing disagrees.
 const STRAIGHT: Record<Division, number> = { 4: 0, 3: 4, 8: 5, 6: 6 };
-const TRIPLET_FEEL: Record<Division, number> = { 3: 0, 6: 2, 4: 4, 8: 6 };
+const TRIPLET_FEEL: Record<Division, number> = { 3: 0, 6: 2, 4: 10, 8: 14 };
 const DIVISIONS: Division[] = [4, 3, 8, 6];
 
 const EARLY_MS = 30; // a hit this much before a beat belongs to it
