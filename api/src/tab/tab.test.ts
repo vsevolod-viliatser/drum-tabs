@@ -52,6 +52,13 @@ describe('buildTab', () => {
   });
 });
 
+describe('open hi-hats', () => {
+  it('marks open hits with o and closed ones with x', () => {
+    const t: Transcription = { onsets: { ...empty, HH: [0, 0.25, 0.5] }, openHats: [0.25], beats, downbeats };
+    expect(row(buildTab(t, 'Song').text, 'HH')).toBe('HH|x-o-x-----------|----------------|----------------|----------------|');
+  });
+});
+
 describe('beatsFromBarOne', () => {
   it('drops the pickup beats before the first "1"', () => {
     const t: Transcription = { onsets: empty, beats, downbeats: [0.5, 2.5, 4.5, 6.5] };

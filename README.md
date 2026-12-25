@@ -52,7 +52,7 @@ flowchart LR
 
 1. **downloader** fetches the audio with yt-dlp.
 2. **separator** isolates the drum stem with Demucs (`htdemucs`).
-3. **transcriber** detects hits on the stem with ADTOF (kick, snare, toms, hi-hat, cymbals) and beats/downbeats on the full mix with beat-this.
+3. **transcriber** detects hits on the stem with ADTOF (kick, snare, toms, hi-hat, cymbals) and beats/downbeats on the full mix with beat-this. It then keeps the beats on one tempo level and marks open hi-hats.
 4. **api** quantizes hits onto a 1/16 grid relative to the tracked beats and renders the tab.
 
 ### Design decisions
@@ -93,7 +93,8 @@ spike/     Stage 0 throwaway quality spike and its results
 
 ## Limits
 
-- 4/4 only. ADTOF has one class for all cymbals (crash and ride together).
+- 4/4 on a 1/16 grid only, so triplet fills are approximated. ADTOF has one class for all cymbals (crash and ride together).
+- Open hi-hats are judged by how long each hit rings, so loose, half-open playing can flip between `x` and `o`.
 - YouTube changes often break yt-dlp. From cloud IPs it is frequently blocked.
 - Personal, educational project. Audio is stored temporarily and never served back.
 

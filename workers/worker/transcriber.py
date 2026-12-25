@@ -4,15 +4,21 @@ import tempfile
 from pathlib import Path
 
 import pretty_midi
+import soundfile
 import torch
 from adtof_pytorch import transcribe_to_midi
 from beat_this.inference import File2Beats
 from minio import Minio
 
+from .beats import steady_beats
 from .common import BUCKET, object_exists
+from .hats import open_hats
 
 # ADTOF LABELS_5 = [35, 38, 47, 42, 49]
 PITCHES = {"BD": 35, "SD": 38, "TT": 47, "HH": 42, "CY": 49}
+# ADTOF defaults in LABELS_5 order, except hi-hat (0.22): quiet sixteenths were lost. Measured on the In Bloom
+# verse: 77% -> 88% of them found; lower than 0.10 starts adding hits that are not there.
+THRESHOLDS = [0.22, 0.24, 0.32, 0.10, 0.30]
 beat_tracker = None
 
 # ADTOF's GRU runs ~18k tiny matmuls per 30 s of audio; on the Linux arm64 CPU wheel oneDNN spends
@@ -36,12 +42,15 @@ def handle(msg: dict, s3: Minio) -> dict:
             beat_tracker = File2Beats(checkpoint_path="final0", device="cpu", dbn=False)
         beats, downbeats = beat_tracker(str(audio))  # beats on the full mix, hits on the drum stem
 
-        transcribe_to_midi(stem, midi, device="cpu")
+        transcribe_to_midi(stem, midi, thresholds=THRESHOLDS, device="cpu")
         notes = pretty_midi.PrettyMIDI(str(midi)).instruments[0].notes
+        onsets = {name: sorted(round(n.start, 4) for n in notes if n.pitch == p) for name, p in PITCHES.items()}
+        samples, rate = soundfile.read(str(stem), always_2d=True)
 
     result = {
-        "onsets": {name: sorted(round(n.start, 4) for n in notes if n.pitch == p) for name, p in PITCHES.items()},
-        "beats": [round(float(b), 4) for b in beats],
+        "onsets": onsets,
+        "openHats": open_hats(samples.mean(axis=1), rate, onsets["HH"], onsets["SD"] + onsets["CY"]),
+        "beats": [round(b, 4) for b in steady_beats([float(b) for b in beats])],
         "downbeats": [round(float(d), 4) for d in downbeats],
     }
     data = json.dumps(result).encode()

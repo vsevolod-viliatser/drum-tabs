@@ -3,11 +3,14 @@ export type Instrument = (typeof INSTRUMENTS)[number];
 
 export type Transcription = {
   onsets: Record<Instrument, number[]>;
+  /** The HH onsets played open. Missing in results from pipeline version 1. */
+  openHats?: number[];
   beats: number[];
   downbeats: number[];
 };
 
 const SYMBOL: Record<Instrument, string> = { CY: 'x', HH: 'x', TT: 'o', SD: 'o', BD: 'o' };
+const OPEN_HAT = 'o'; // the usual tab convention: x closed, o open
 const BEATS_PER_BAR = 4; // spec: 4/4 only
 const CELLS_PER_BEAT = 4; // 1/16 grid
 const CELLS_PER_BAR = BEATS_PER_BAR * CELLS_PER_BEAT;
@@ -50,13 +53,17 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
   const phase = downbeatPhase(beats, t.downbeats);
   const barCount = Math.max(0, Math.floor((beats.length - 1 - phase) / BEATS_PER_BAR));
 
+  const openHats = new Set(t.openHats);
+  const openCells = new Set<number>();
   const grid = new Map<Instrument, Set<number>>(INSTRUMENTS.map((name) => [name, new Set()]));
   if (beats.length > 1) {
     for (const name of INSTRUMENTS) {
       for (const time of t.onsets[name] ?? []) {
         // rounding to the nearest 1/16 rolls an early hit onto the next beat, across bar lines too
         const cell = Math.round((beatPosition(beats, time) - phase) * CELLS_PER_BEAT);
-        if (cell >= 0 && cell < barCount * CELLS_PER_BAR) grid.get(name)!.add(cell);
+        if (cell < 0 || cell >= barCount * CELLS_PER_BAR) continue;
+        grid.get(name)!.add(cell);
+        if (name === 'HH' && openHats.has(time)) openCells.add(cell);
       }
     }
   }
@@ -67,7 +74,11 @@ export function buildTab(t: Transcription, title: string): { text: string; bpm: 
     lines.push(`Bar ${first + 1}`);
     for (const name of INSTRUMENTS) {
       const cells = bars.map((bar) =>
-        Array.from({ length: CELLS_PER_BAR }, (_, c) => (grid.get(name)!.has(bar * CELLS_PER_BAR + c) ? SYMBOL[name] : '-')).join(''),
+        Array.from({ length: CELLS_PER_BAR }, (_, c) => {
+          const cell = bar * CELLS_PER_BAR + c;
+          if (!grid.get(name)!.has(cell)) return '-';
+          return name === 'HH' && openCells.has(cell) ? OPEN_HAT : SYMBOL[name];
+        }).join(''),
       );
       lines.push(`${name}|${cells.join('|')}|`);
     }

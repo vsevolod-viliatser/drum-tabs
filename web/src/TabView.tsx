@@ -3,36 +3,27 @@ import { parseTab, ROWS, type Bar } from './parse-tab';
 import type { YouTubePlayer } from './Player';
 import { tabPosition } from './playhead';
 
-const NAMES: Record<(typeof ROWS)[number], string> = { CY: 'Cymbal', HH: 'Hi-hat', TT: 'Tom', SD: 'Snare', BD: 'Kick' };
-const CELL = 12;
-const ROW = 20;
+const NAMES: Record<(typeof ROWS)[number], string> = { CY: 'cymbals', HH: 'hi-hat', TT: 'toms', SD: 'snare', BD: 'kick' };
 const BARS_PER_LINE = 4;
-const WIDTH = CELL * 16;
-const HEIGHT = ROW * ROWS.length;
+const COUNT = '1e&a2e&a3e&a4e&a';
+
+/** A run of rests stays one text node, each hit gets its own element. */
+const splitHits = (cells: string) => cells.match(/-+|[^-]/g) ?? [];
 
 function BarView({ bar, number }: { bar: Bar; number: number }) {
   return (
     <div className="bar">
-      <span className="bar-number">{number}</span>
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={`Bar ${number}`}>
-        {[0, 1, 2, 3].map((beat) => (
-          <line key={beat} className={beat ? 'beat' : 'barline'} x1={beat * CELL * 4} x2={beat * CELL * 4} y1={0} y2={HEIGHT} />
+      <div className="bar-number">{number}</div>
+      <div className="bar-rows">
+        {bar.map((cells, row) => (
+          <div key={ROWS[row]} className={ROWS[row]}>
+            {splitHits(cells).map((part, i) => (part[0] === '-' ? part : <b key={i} className={part}>{part}</b>))}
+          </div>
         ))}
-        {bar.map((cells, row) => {
-          const y = (row + 0.5) * ROW;
-          return (
-            <g key={ROWS[row]} className={`hits ${ROWS[row]}`}>
-              <line className="string" x1={0} x2={WIDTH} y1={y} y2={y} />
-              {[...cells].map((c, i) => {
-                const x = (i + 0.5) * CELL;
-                if (c === 'x') return <path key={i} d={`M${x - 4} ${y - 4}l8 8m0-8l-8 8`} />;
-                if (c === 'o') return <circle key={i} cx={x} cy={y} r={4.5} />;
-                return null;
-              })}
-            </g>
-          );
-        })}
-      </svg>
+      </div>
+      <div className="count" aria-hidden>
+        {COUNT}
+      </div>
     </div>
   );
 }
@@ -81,7 +72,7 @@ export const TabView = memo(function TabView({ text, beats, playerRef }: Props) 
         <div className="tab-line" key={line}>
           <div className="row-names">
             {ROWS.map((r) => (
-              <span key={r}>{NAMES[r]}</span>
+              <div key={r}>{r}</div>
             ))}
           </div>
           {bars.map((bar, i) => (
@@ -89,6 +80,11 @@ export const TabView = memo(function TabView({ text, beats, playerRef }: Props) 
           ))}
         </div>
       ))}
+      <p className="legend">
+        {ROWS.map((r) => `${r} ${NAMES[r]}`).join(' · ')}
+        <br />
+        HH: x closed, o open
+      </p>
     </div>
   );
 });
