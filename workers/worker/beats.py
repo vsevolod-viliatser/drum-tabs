@@ -29,7 +29,11 @@ def steady_beats(beats: list[float]) -> list[float]:
         ahead = b[b > t + 1e-6]
         if not len(ahead):
             return out
-        nearest = float(ahead[np.argmin(np.abs(ahead - t - period))])
+        # The next beat, or the one after next when the tracker misplaced it: under a two-against-three rhythm
+        # (Toxicity, intro) it follows the wrong pulse for a while and then meets the beat again.
+        steps = (float(ahead[np.argmin(np.abs(ahead - t - n * period))]) for n in (1, 2, 3))
+        on_time = (b for n, b in enumerate(steps, 1) if abs((b - t) / period - n) < TOLERANCE)
+        nearest = next(on_time, float(ahead[np.argmin(np.abs(ahead - t - period))]))
         gap = nearest - t
         missing = round(gap / period)
         if missing > 1 and abs(gap / period - missing) < TOLERANCE * missing:
