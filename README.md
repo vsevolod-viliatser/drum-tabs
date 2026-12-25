@@ -33,7 +33,7 @@ Needs Docker with about 8 GB of RAM for the containers (Demucs is the heavy one)
 | RabbitMQ management | http://localhost:15672 (drumtabs / drumtabs) |
 | S3 console | http://localhost:9001 (drumtabs / drumtabs-secret) |
 
-Smoke test against the running stack: `scripts/smoke.sh [youtube_url]`. Unit tests: `cd api && npm test`.
+Smoke test against the running stack: `scripts/smoke.sh [youtube_url]`. Unit tests: `npm test` in `api/` and `web/`.
 
 ## How it works
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTab, type Transcription } from './tab.js';
+import { beatsFromBarOne, buildTab, type Transcription } from './tab.js';
 
 const empty = { CY: [], HH: [], TT: [], SD: [], BD: [] };
 // 120 BPM: a beat every 0.5 s, 17 beats = 4 full bars of 4/4 plus the closing beat
@@ -49,5 +49,12 @@ describe('buildTab', () => {
     const { text } = buildTab(t, 'Song');
     expect(text).toContain('Bar 5');
     expect(row(text, 'BD', 1)).toBe('BD|o---------------|----------------|----------------|----------------|');
+  });
+});
+
+describe('beatsFromBarOne', () => {
+  it('drops the pickup beats before the first "1"', () => {
+    const t: Transcription = { onsets: empty, beats, downbeats: [0.5, 2.5, 4.5, 6.5] };
+    expect(beatsFromBarOne(t)).toEqual(beats.slice(1));
   });
 });
