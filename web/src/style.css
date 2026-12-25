@@ -86,9 +86,9 @@ aside { grid-column: 2; grid-row: 2; position: sticky; top: 24px; }
 .bar-number { height: 1.4em; font-size: 0.7em; line-height: 1.4em; color: #53665e; }
 .beats { display: flex; border-left: 2px solid var(--ink); }
 .bar:last-child .beats { border-right: 2px solid var(--ink); }
-.beat { overflow: hidden; }
+.beat { overflow: hidden; white-space: pre; } /* pre: a run of rests must not wrap at its hyphens */
 .beat:nth-child(odd) { background: linear-gradient(#0d453712 0 0) top / 100% calc(5 * 1.3em) no-repeat; } /* rows only, not the count */
-.count { font-weight: 400; line-height: 1.5; white-space: pre; color: #b9c6c0; }
+.count { font-weight: 400; line-height: 1.5; color: #b9c6c0; }
 .count i { font-style: normal; color: #53665e; }
 .row-names { position: sticky; left: 0; z-index: 1; padding: 0.98em 0.6em 0 24px; background: var(--head); color: #53665e; }
 .tab b { font-weight: 750; color: var(--ink); }
