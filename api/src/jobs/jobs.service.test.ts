@@ -24,10 +24,13 @@ const service = new JobsService(
   { getJson: async () => transcription } as unknown as StorageService,
 );
 
+const youtube = { sourceUrl: 'https://www.youtube.com/watch?v=video', videoId: 'video' };
+const spotify = { sourceUrl: 'https://open.spotify.com/track/track', videoId: null };
+
 const sent = () => publish.mock.calls.map(([key]) => key);
 const read = async (id: string) => (await service.get(id))!;
-const start = async () => (await service.create('video')).job.id;
-const downloaded = (jobId: string) => service.handleEvent('download.completed', { jobId, title: 'Song', audioKey: 'a' });
+const start = async () => (await service.create(youtube)).job.id;
+const downloaded = (jobId: string) => service.handleEvent('download.completed', { jobId, title: 'Song', audioKey: 'a', videoId: 'video' });
 const separated = (jobId: string) => service.handleEvent('separate.completed', { jobId, stemKey: 's' });
 const transcribed = (jobId: string) => service.handleEvent('transcribe.completed', { jobId, resultKey: 'r' });
 const goStale = (id: string) => db.update(jobs).set({ updatedAt: new Date(Date.now() - 11 * 60_000) }).where(eq(jobs.id, id));
@@ -55,6 +58,20 @@ describe('a job', () => {
   });
 });
 
+describe('a Spotify link', () => {
+  it('has no video until the worker finds one', async () => {
+    const { job } = await service.create(spotify);
+    expect(job.videoId).toBeNull();
+    await downloaded(job.id);
+    expect(await read(job.id)).toMatchObject({ status: 'separating', videoId: 'video' });
+  });
+
+  it('pasted twice before the video is known makes one job', async () => {
+    const [a, b] = await Promise.all([service.create(spotify), service.create(spotify)]);
+    expect(a.job.id).toBe(b.job.id);
+  });
+});
+
 describe('events delivered more than once or too late', () => {
   it('a duplicate does not start the next stage again', async () => {
     const id = await start();
@@ -75,7 +92,7 @@ describe('events delivered more than once or too late', () => {
 
 describe('the same link pasted again', () => {
   it('two requests at once make one job and one download', async () => {
-    const [a, b] = await Promise.all([service.create('video'), service.create('video')]);
+    const [a, b] = await Promise.all([service.create(youtube), service.create(youtube)]);
     expect(a.job.id).toBe(b.job.id);
     expect([a.created, b.created].sort()).toEqual([false, true]);
     expect(sent()).toEqual(['download.requested']);
@@ -84,13 +101,13 @@ describe('the same link pasted again', () => {
   it('a failed job does not block a new try', async () => {
     const id = await start();
     await service.handleEvent('download.failed', { jobId: id, error: 'network' });
-    expect(await service.create('video')).toMatchObject({ created: true });
+    expect(await service.create(youtube)).toMatchObject({ created: true });
   });
 });
 
 it('a request does not wait for a broker that is down', async () => {
   publish.mockReturnValue(new Promise(() => {}));
-  expect(await service.create('video')).toMatchObject({ created: true });
+  expect(await service.create(youtube)).toMatchObject({ created: true });
 });
 
 describe('the reaper', () => {

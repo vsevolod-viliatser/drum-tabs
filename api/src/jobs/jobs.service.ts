@@ -3,6 +3,7 @@ import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { Subject } from 'rxjs';
 import { DB, type Db } from '../db/db.js';
 import { jobs, type Job, type JobStatus } from '../db/schema.js';
+import type { SongLink } from '../links/parse-link.js';
 import { RabbitService } from '../rabbit/rabbit.service.js';
 import { EVENTS_QUEUE } from '../rabbit/topology.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -62,10 +63,10 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     return this.db.query.jobs.findFirst({ where: eq(jobs.id, id) });
   }
 
-  async create(videoId: string): Promise<CreateResult> {
+  async create(link: SongLink): Promise<CreateResult> {
     const findActive = () =>
       this.db.query.jobs.findFirst({
-        where: and(eq(jobs.videoId, videoId), eq(jobs.pipelineVersion, PIPELINE_VERSION), sql`${jobs.status} <> 'failed'`),
+        where: and(eq(jobs.sourceUrl, link.sourceUrl), eq(jobs.pipelineVersion, PIPELINE_VERSION), sql`${jobs.status} <> 'failed'`),
       });
     const existing = await findActive();
     if (existing) return { job: existing, created: false };
@@ -73,15 +74,14 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
     const [job] = await this.db
       .insert(jobs)
       .values({
-        videoId,
-        sourceUrl: `https://www.youtube.com/watch?v=${videoId}`, // normalized: no playlists, no timestamps
+        ...link,
         pipelineVersion: PIPELINE_VERSION,
         status: 'downloading',
       })
       .onConflictDoNothing()
       .returning();
-    // lost the race on jobs_active_video_uq: look again. The winner may have failed by now, then this call starts a new job
-    if (!job) return this.create(videoId);
+    // lost the race on jobs_active_source_uq: look again. The winner may have failed by now, then this call starts a new job
+    if (!job) return this.create(link);
 
     // not awaited: with the broker down the message waits in memory until it reconnects, and the request must not hang.
     // If the api dies before that, the reaper re-sends it once the job goes stale.
@@ -121,6 +121,7 @@ export class JobsService implements OnModuleInit, OnModuleDestroy {
       next = await this.transition(id, 'downloading', {
         status: 'separating',
         title: String(body.title),
+        videoId: String(body.videoId),
         audioKey: String(body.audioKey),
         republishCount: 0,
       });

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/vsevolod-viliatser/drum-tabs/actions/workflows/ci.yml/badge.svg)](https://github.com/vsevolod-viliatser/drum-tabs/actions/workflows/ci.yml)
 
-Paste a YouTube link, get the drum part as a tab.
+Paste a YouTube or Spotify link, get the drum part as a tab.
 
 ![The chorus of The Less I Know The Better, with the playhead moving along with the video](docs/img/screenshot.png)
 
@@ -82,12 +82,12 @@ flowchart LR
 |---|---|
 | Worker crashes mid-song | Message is unacked, so RabbitMQ redelivers it. Workers are idempotent: an output that already exists is not recomputed. |
 | Transient error (network, 5xx) | Retried with backoff through TTL queues `jobs.retry.{5s,30s}` that dead-letter back to the main exchange with the original routing key. One queue per delay avoids per-message-TTL head-of-line blocking. |
-| Permanent error (unavailable or private video, song over 10 min) | No retry: `*.failed` event, job → `failed`, message parked in `<queue>.dlq` for inspection. |
+| Permanent error (unavailable or private video, song over 10 min, Spotify track not found on YouTube) | No retry: `*.failed` event, job → `failed`, message parked in `<queue>.dlq` for inspection. |
 | Duplicate or late event | State transitions are conditional (`UPDATE … WHERE status = <expected>`), so a replayed event is a no-op. |
 | A publish lost between DB write and broker | A reaper re-sends the current stage's command for jobs stuck over 10 minutes (3 tries, then `failed`). Safe because workers are idempotent. |
 | RabbitMQ is down when a link is pasted | The request still returns at once. The command waits in the api's memory and goes out on reconnect; if the api dies too, the reaper sends it. |
 | Api restarts while a page is open | The page reconnects to the SSE stream, whose first message is the current state, so progress carries on. |
-| Same link pasted twice | A partial unique index on `(video_id, pipeline_version) WHERE status <> 'failed'` collapses concurrent requests into one job; a finished song is returned from cache. |
+| Same link pasted twice | A partial unique index on `(source_url, pipeline_version) WHERE status <> 'failed'` collapses concurrent requests into one job; a finished song is returned from cache. |
 | Long CPU job vs broker heartbeats | Handlers run off the pika I/O thread, which keeps answering heartbeats. |
 
 ### How accurate it is
@@ -126,6 +126,7 @@ spike/     Stage 0 throwaway quality spike and its results
 - Bars of four or three beats (6/8 comes out as 3/4), with single short bars in between. 5/4 and 7/4 are drawn in 4/4: the tracker's downbeats are too erratic there. Each beat is split into sixteenths, triplets or 1/32 by the timing of its hits. ADTOF has one class for all cymbals (crash and ride together).
 - Open hi-hats are judged by how long each hit rings, so loose, half-open playing can flip between `x` and `o`.
 - Floor tom or not is judged by pitch within the song. A song with a single tom gets it written as the floor tom.
+- Spotify audio is encrypted, so a Spotify link only names the song: the downloader reads artist, title and length from the public track page and takes the YouTube result within 5 seconds of that length. A cover of the same length would pass. The same song pasted as a Spotify and as a YouTube link makes two jobs.
 - YouTube changes often break yt-dlp. From cloud IPs it is frequently blocked.
 - Personal, educational project. Audio is stored temporarily and never served back.
 

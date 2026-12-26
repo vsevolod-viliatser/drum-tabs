@@ -10,7 +10,7 @@ type Job = {
   id: string;
   status: Status;
   title: string | null;
-  videoId: string;
+  videoId: string | null;
   bpm: number | null;
   tab: string | null;
   beats: number[] | null;
@@ -72,10 +72,10 @@ function CountIn({ job }: { job: Job }) {
       </ol>
       {job.status === 'failed' ? (
         <p className="error" role="alert">
-          Stopped here: {job.error}. Try the link again, or use a different video.
+          Stopped here: {job.error}. Try the link again, or use a different one.
         </p>
       ) : (
-        <p>Usually a minute or two. You can play the video while you wait.</p>
+        <p>Usually a minute or two.{job.videoId && ' You can play the video while you wait.'}</p>
       )}
     </div>
   );
@@ -224,7 +224,7 @@ export function App() {
             <p>
               {IS_DEMO_SITE
                 ? 'Turns a YouTube link into the drum part, written out and in time with the video.'
-                : 'Paste a YouTube link and get the drum part, written out and in time with the video.'}
+                : 'Paste a YouTube or Spotify link and get the drum part, written out and in time with the video.'}
             </p>
           </div>
         )}
@@ -232,7 +232,7 @@ export function App() {
           <DemoSongs current={jobId} />
         ) : (
           <form onSubmit={submit}>
-            <label htmlFor="url">YouTube link</label>
+            <label htmlFor="url">YouTube or Spotify link</label>
             <div className="field">
               <input
                 id="url"
@@ -260,7 +260,7 @@ export function App() {
         <main className="job">
           <h1>{job.title ?? 'Finding the song…'}</h1>
           <aside>
-            <Player key={job.videoId} videoId={job.videoId} title={job.title ?? 'YouTube video'} playerRef={player} />
+            {job.videoId && <Player key={job.videoId} videoId={job.videoId} title={job.title ?? 'YouTube video'} playerRef={player} />}
             {job.tab && (
               <>
                 {!!job.bpm && (
