@@ -8,6 +8,13 @@
       "when": 1798211630166,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798308910527,
+      "tag": "0001_spotify_links",
+      "breakpoints": true
     }
   ]
 }

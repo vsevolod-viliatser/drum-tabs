@@ -3,8 +3,8 @@ import type { Response } from 'express';
 import { defer, filter, map, merge, Observable, takeUntil, takeWhile } from 'rxjs';
 import { z } from 'zod';
 import type { Job } from '../db/schema.js';
+import { parseLink } from '../links/parse-link.js';
 import { beatsFromBarOne } from '../tab/tab.js';
-import { parseVideoId } from '../youtube/video-id.js';
 import { isTerminal, JobsService } from './jobs.service.js';
 
 const createBody = z.object({ url: z.string().max(500) });
@@ -37,9 +37,9 @@ export class JobsController {
   async create(@Body() body: unknown, @Res({ passthrough: true }) res: Response) {
     const parsed = createBody.safeParse(body);
     if (!parsed.success) throw new BadRequestException('body must be {"url": string}');
-    const video = parseVideoId(parsed.data.url);
-    if (!video.ok) throw new BadRequestException(video.error);
-    const { job, created } = await this.jobs.create(video.videoId);
+    const link = parseLink(parsed.data.url);
+    if (!link.ok) throw new BadRequestException(link.error);
+    const { job, created } = await this.jobs.create(link.link);
     res.status(created ? 201 : 200);
     return view(job);
   }

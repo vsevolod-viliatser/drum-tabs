@@ -8,7 +8,7 @@ export const jobs = pgTable(
   'jobs',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    videoId: text('video_id').notNull(),
+    videoId: text('video_id'), // null for a Spotify link until the downloader finds the video
     sourceUrl: text('source_url').notNull(),
     pipelineVersion: integer('pipeline_version').notNull(),
     status: jobStatus('status').notNull(),
@@ -27,8 +27,8 @@ export const jobs = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  // one live job per song and pipeline version: concurrent POSTs of the same link collapse into one job
-  (t) => [uniqueIndex('jobs_active_video_uq').on(t.videoId, t.pipelineVersion).where(sql`status <> 'failed'`)],
+  // one live job per link and pipeline version: concurrent POSTs of the same link collapse into one job
+  (t) => [uniqueIndex('jobs_active_source_uq').on(t.sourceUrl, t.pipelineVersion).where(sql`status <> 'failed'`)],
 );
 
 export type Job = typeof jobs.$inferSelect;
