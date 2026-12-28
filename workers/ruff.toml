@@ -1,0 +1,5 @@
+# Real mistakes only (syntax errors, undefined or unused names), no style opinions.
+target-version = "py312"
+
+[lint]
+select = ["E9", "F"]

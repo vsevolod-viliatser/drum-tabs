@@ -1,0 +1,6 @@
+# What the worker tests and lint need. Not the ML stack: that lives in the Docker image.
+numpy==2.5.5
+scipy==1.18.1
+pika==1.5.2
+minio==7.2.20
+ruff==0.17.8
