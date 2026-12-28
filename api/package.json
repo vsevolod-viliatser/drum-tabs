@@ -6,7 +6,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "lint": "oxlint -c ../.oxlintrc.json src"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.6",
@@ -28,6 +29,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
+    "oxlint": "^1.100.0",
     "typescript": "5.9",
     "vitest": "^4.1.12"
   }
